@@ -202,6 +202,17 @@ namespace simcoon{
  * \f$ Y^{crit}_R = |Y_0^t| + |D\,\boldsymbol{\sigma}:\bar{\boldsymbol{\varepsilon}}^{T}| \f$,
  * identical to the thresholds wherever \f$ D \ge 0 \f$. Shared by the thermomechanical
  * twin and by @ref umat_sma_unified_TR.
+ * @note **Admissible stress range when \f$ C_M < C_A \f$.** The dissipation of a transformation is
+ * its threshold times its multiplier. With \f$ D < 0 \f$ the forward and reverse transformation
+ * lines of the phase diagram cross at high stress: \f$ Y^t_F \f$ vanishes at the Mises stress
+ * \f$ \sigma^* \f$ (sma_dissipation_limit_stress()) and the dissipation is negative beyond. On a
+ * converged increment with \f$ D < 0 \f$, an active transformation (\f$ \Delta\xi > 0 \f$) whose
+ * threshold is not positive stops the computation with a std::runtime_error
+ * (sma_check_dissipation()); an increment that asked for a step cut is not tested.
+ * sma_dissipation_limit() gives \f$ \sigma^* \f$ from the props before a run.
+ * Active means \f$ \Delta\xi > 10^{-12} \f$ (simcoon::iota), with no activity threshold: a saturated
+ * martensite loaded elastically beyond \f$ \sigma^* \f$ also stops, since the bound penalty lets
+ * \f$ \xi \f$ creep there (about \f$ 3 \times 10^{-7} \f$ per increment).
  * @note **Reverse row of the local Jacobian.** With
  * \f$ \bar{\boldsymbol{\varepsilon}}^{T} = \mathrm{dev}(\boldsymbol{\varepsilon}^{T})/\xi \f$
  * (ETMean), the direct partials \f$ \partial \Phi_R / \partial \xi \f$ and

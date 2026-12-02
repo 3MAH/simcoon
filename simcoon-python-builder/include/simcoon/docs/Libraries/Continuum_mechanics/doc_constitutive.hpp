@@ -724,7 +724,9 @@ constexpr auto umat = R"pbdoc(
         which re-initialises on EVERY call at time 0, e.g. each Newton
         correction of the first increment. A coupler that knows when a point is
         fresh should pass it explicitly: True on its initialisation call only,
-        False otherwise. umat_T takes the same argument.
+        False otherwise. umat_T takes the same argument. A start call also
+        raises the start warnings of the law (``sim.umat_start_warnings``) as
+        ``RuntimeWarning``, once per distinct props column.
     kinematic_form : str or int, optional
         Kinematic form of the update, one value. An objective rate, by code
         (0 to 5) or by name ('jaumann', 'green_naghdi', 'logarithmic',
@@ -919,6 +921,35 @@ constexpr auto umat_T = R"pbdoc(
         names (default 'box': dSdE and drdE with respect to the log-strain
         increment of the form, as umat's default tangent, dSdT the derivative
         of the Cauchy stress).
+)pbdoc";
+
+constexpr auto umat_start_warnings = R"pbdoc(
+    Warnings a law raises on its props before the first increment, without running it.
+
+    ``sim.umat`` and ``sim.umat_T`` raise them as ``RuntimeWarning`` on a start
+    call, and ``sim.solver.solve`` at the beginning of a run: a host code that
+    initialises its material points with ``start=True`` needs no knowledge of
+    the law. This function returns the same messages for the callers that want
+    them without a call to the law.
+
+    Parameters
+    ----------
+    umat_name : str
+        Name of the law.
+    props : numpy.ndarray
+        The props of the law.
+    thermomechanical : bool, optional
+        True for the props of the thermomechanical kernel (default is False).
+
+    Returns
+    -------
+    list of str
+        One message per warning; empty for a law without start check.
+
+    Notes
+    -----
+    Checks served: the unified SMA laws (SMA*, SMR*) with \( C_M < C_A \),
+    admissible below the Mises stress of ``sim.sma_dissipation_limit`` only.
 )pbdoc";
 
 } // namespace simcoon_docs

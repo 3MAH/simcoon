@@ -187,6 +187,9 @@ namespace simcoon{
  * @note flagT = 0 converts the given Ms, Mf, As, Af (read on the measured curve) into the model's
  *       temperatures through the smoothing exponents n1..n4; flagT = 1 uses them as given
  * @note The pre-2.0 aliases SMAUT and SMANI were removed in 2.0: use SMADI and SMAAI.
+ * @note \f$ C_M < C_A \f$: an active transformation beyond the admissible Mises stress
+ * \f$ \sigma^* \f$ stops the computation (std::runtime_error), see sma_check_dissipation() and the
+ * note of @ref umat_sma_unified_T.
  * @note Convergence measure: same magnitude scales \f$ Y^{crit}_j \f$ as the mechanical
  * @ref umat_sma_unified_T (see its note).
  * @note The reverse row of the local Jacobian uses the ETMean chain rule of

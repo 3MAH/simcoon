@@ -537,6 +537,24 @@ void check_ncp_serves(const std::string &umat_name, const int &ncp, const bool &
 void check_integrator_serves(const std::string &umat_name, const int &tangent_mode, const bool &thermomechanical);
 
 /**
+ * @brief Warnings a law raises on its props before the first increment, without running it.
+ *
+ * The single entry of the start checks of every law: the solver and the point-wise Python entries
+ * (sim.umat, sim.umat_T on a start call) call it and report the messages, so a host code needs no
+ * knowledge of the law. Checks served:
+ * - the unified SMA kernels (SMADI, SMADC, SMAAI, SMAAC, SMRDI, SMRDC, SMRAI, SMRAC): when
+ *   \f$ C_M < C_A \f$ the transformation lines cross and the law is admissible below the Mises
+ *   stress \f$ \sigma^* \f$ of sma_dissipation_limit() only.
+ *
+ * @param umat_name the law
+ * @param props its props (starting with rho, c_p... on the thermomechanical face)
+ * @param thermomechanical props of the thermomechanical kernel
+ * @return one message per warning; empty for a law without start check, an unknown name or props
+ *         the check cannot read (the kernel reports those)
+ */
+std::vector<std::string> umat_start_warnings(const std::string &umat_name, const arma::vec &props, const bool &thermomechanical = false);
+
+/**
  * @brief The tangent code the kernels read for a choice of local integrator and tangent operator.
  *
  * The run chooses three things apart: the local integrator (@p integrator, integrator_* constants),

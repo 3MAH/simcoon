@@ -37,8 +37,30 @@ Removals and renames scheduled for the next major version (breaking, kept in 2.x
 
 ## [Unreleased]
 
+### Added
+
+- `sma_dissipation_limit` (C++ and `sim.sma_dissipation_limit(umat_name, props,
+  thermomechanical=False)`): `D`, `Y0t` and the admissible Mises stress `sigma_limit` of a unified
+  SMA law (SMA*, SMR*) from its props. With `C_M < C_A` the forward and reverse transformation
+  lines cross at high stress and the transformation threshold vanishes at `sigma_limit`.
+- `umat_start_warnings` (C++ and `sim.umat_start_warnings(umat_name, props,
+  thermomechanical=False)`): the warnings a law raises on its props before the first increment,
+  the single entry of the start checks of every law. `sim.umat` and `sim.umat_T` raise them as
+  `RuntimeWarning` on a start call (once per distinct props column) and `solve` at the beginning
+  of a run, so a host code that initialises its points with `start=True` needs no knowledge of
+  the law. First check served: the unified SMA laws with `C_M < C_A`.
+
 ### Changed
 
+- Unified SMA laws (SMADI/SMADC/SMAAI/SMAAC, SMRDI/SMRDC/SMRAI/SMRAC, mechanical and
+  thermomechanical) with `C_M < C_A`: a converged increment where a transformation is active
+  under a non-positive threshold (negative dissipation) now stops the computation with a
+  `RuntimeError` naming the mechanism, the stress and the admissible limit, where it used to
+  run on. `solve`, `sim.umat` and `sim.umat_T` warn (`RuntimeWarning`, through
+  `umat_start_warnings`) with the limit at the start. Laws with
+  `C_M >= C_A` and paths below the limit are unchanged, bit for bit. No activity threshold:
+  a saturated martensite loaded elastically beyond the limit stops too (the bound penalty lets
+  `xi` creep there).
 - Documentation landing page on the microgen model (3MAH/microgen#154): cards
   linking the gallery sections, a first script, install tabs and the 3MAH
   ecosystem, with the shared `sphinx_rtd_theme` style (`docs/_static/custom.css`,

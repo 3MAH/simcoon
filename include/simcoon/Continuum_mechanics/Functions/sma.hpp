@@ -84,4 +84,64 @@ struct SMAHardening {
 SMAHardening sma_hardening(const double &xi, const double &a1, const double &a2, const double &a3,
                            const double &n1, const double &n2, const double &n3, const double &n4);
 
+/// Transformation threshold of a unified SMA law read from its props (sma_dissipation_limit()).
+struct SMADissipationLimit {
+    double D = 0.;             ///< stress sensitivity \f$ D \f$ of the threshold, negative when \f$ C_M < C_A \f$
+    double Y0t = 0.;           ///< threshold at zero stress \f$ Y_0^t \f$
+    double sigma_limit = 0.;   ///< \f$ \sigma^* \f$, infinite when \f$ D \geq 0 \f$
+};
+
+/**
+ * @brief Mises stress \f$ \sigma^* \f$ at which the forward transformation threshold vanishes.
+ *
+ * The dissipation of the forward transformation is \f$ Y^t_F\,\Delta\xi^F \f$ with
+ * \f[
+ * Y^t_F(\bar\sigma) = Y_0^t + D\,H_{cur}(\bar\sigma)\,\bar\sigma, \qquad
+ * H_{cur}(\bar\sigma) = H_{min} + (H_{max}-H_{min})\left(1 - e^{-k_1 \langle \bar\sigma - \sigma_{crit} \rangle}\right)
+ * \f]
+ * When \f$ C_M < C_A \f$ the forward and reverse transformation lines of the phase diagram converge
+ * with the stress, \f$ D < 0 \f$ and \f$ Y^t_F \f$ decreases: beyond \f$ \sigma^* \f$, root of
+ * \f$ Y^t_F(\sigma^*) = 0 \f$, the lines have crossed and the dissipation is negative.
+ * \f$ H_{cur}\bar\sigma \f$ is monotone, the root is unique (bisection); \f$ \sigma^* \geq -Y_0^t/(D\,H_{max}) \f$.
+ *
+ * @return \f$ \sigma^* \f$; infinity when \f$ D \geq 0 \f$ or \f$ H_{cur} \equiv 0 \f$, 0 when \f$ Y_0^t \leq 0 \f$
+ */
+double sma_dissipation_limit_stress(const double &Y0t, const double &D, const double &Hmin, const double &Hmax,
+                                    const double &k1, const double &sigmacrit);
+
+/**
+ * @brief \f$ D \f$, \f$ Y_0^t \f$ and \f$ \sigma^* \f$ of a unified SMA law from its props, without running it.
+ *
+ * Same expressions as the initialisation of the kernels (statev 12 and 16). Meant to be called once
+ * per material before a simulation, to warn when \f$ D < 0 \f$ that the law is admissible below
+ * \f$ \sigma^* \f$ only; the kernels stop the computation beyond (sma_check_dissipation()).
+ *
+ * @param umat_name SMADI, SMADC, SMAAI, SMAAC, SMRDI, SMRDC, SMRAI or SMRAC
+ * @param props props of the law
+ * @param thermomechanical true for the props of the thermomechanical kernels (rho, c_pA, c_pM first)
+ * @throw std::invalid_argument for another name or too few props
+ */
+SMADissipationLimit sma_dissipation_limit(const std::string &umat_name, const arma::vec &props,
+                                          const bool &thermomechanical = false);
+
+/**
+ * @brief Stops the computation when an active transformation of a converged increment dissipates
+ *        a negative energy.
+ *
+ * Thresholds at the converged state: \f$ Y^t_F = Y_0^t + D\,H_{cur}\,\bar\sigma \f$ and
+ * \f$ Y^t_R = Y_0^t + D\,\boldsymbol{\sigma}:\bar{\boldsymbol{\varepsilon}}^T \f$. The dissipation of a
+ * mechanism is its threshold times its multiplier, so \f$ \Delta\xi > 0 \f$ with \f$ Y^t \leq 0 \f$
+ * violates the second principle. Only reachable when \f$ D < 0 \f$ (\f$ C_M < C_A \f$): the kernels
+ * call it under that condition, on a converged increment only.
+ *
+ * @param where the kernel, for the error message
+ * @param sigma converged stress
+ * @param ETMean mean transformation strain \f$ \bar{\boldsymbol{\varepsilon}}^T \f$ of the converged state
+ * @param Ds multipliers of the increment (forward, reverse)
+ * @throw std::runtime_error naming the mechanism, the stress, the threshold and \f$ \sigma^* \f$
+ */
+void sma_check_dissipation(const std::string &where, const arma::vec &sigma, const arma::vec &ETMean,
+                           const arma::vec &Ds, const double &Y0t, const double &D, const double &Hmin,
+                           const double &Hmax, const double &k1, const double &sigmacrit);
+
 } // namespace simcoon

@@ -14,6 +14,7 @@
 #include <simcoon/python_wrappers/Libraries/Continuum_mechanics/damage.hpp>
 #include <simcoon/python_wrappers/Libraries/Continuum_mechanics/hyperelastic.hpp>
 #include <simcoon/python_wrappers/Libraries/Continuum_mechanics/recovery_props.hpp>
+#include <simcoon/python_wrappers/Libraries/Continuum_mechanics/sma.hpp>
 #include <simcoon/python_wrappers/Libraries/Continuum_mechanics/Leff.hpp>
 #include <simcoon/python_wrappers/Libraries/Continuum_mechanics/kinematics.hpp>
 #include <simcoon/python_wrappers/Libraries/Continuum_mechanics/objective_rates.hpp>
@@ -34,6 +35,7 @@
 #include <simcoon/docs/Libraries/Continuum_mechanics/doc_damage.hpp>
 #include <simcoon/docs/Libraries/Continuum_mechanics/doc_kinematics.hpp>
 #include <simcoon/docs/Libraries/Continuum_mechanics/doc_recovery_props.hpp>
+#include <simcoon/docs/Libraries/Continuum_mechanics/doc_sma.hpp>
 #include <simcoon/docs/Libraries/Continuum_mechanics/doc_transfer.hpp>
 #include <simcoon/docs/Libraries/Continuum_mechanics/doc_stress.hpp>
 #include <simcoon/docs/Libraries/Continuum_mechanics/doc_hyperelastic.hpp>
@@ -143,6 +145,9 @@ PYBIND11_MODULE(_core, m)
     m.def("damage_miner", &damage_miner, "S_max"_a, "S_mean"_a, "S_ult"_a, "b"_a, "B0"_a, "beta"_a, "Sl_0"_a = 0., simcoon_docs::damage_miner);
     m.def("damage_manson", &damage_manson, "S_amp"_a, "C2"_a, "gamma2"_a, simcoon_docs::damage_manson);
 
+    // unified SMA laws
+    m.def("sma_dissipation_limit", &sma_dissipation_limit, "umat_name"_a, "props"_a, "thermomechanical"_a = false, simcoon_docs::sma_dissipation_limit);
+
     // Register the from-python converters for recovery_props
     m.def("check_symetries", &check_symetries, "input"_a, "tol"_a, simcoon_docs::check_symetries);
     m.def("L_iso_props", &L_iso_props, "input"_a, simcoon_docs::L_iso_props);
@@ -242,6 +247,8 @@ PYBIND11_MODULE(_core, m)
     // their tangent is already in the solver's frame.
     m.def("umat", &launch_umat, "umat_name"_a, "etot"_a, "Detot"_a, "F0"_a, "F1"_a, "sigma"_a, "DR"_a, "props"_a, "statev"_a, "time"_a, "dtime"_a, "Wm"_a, "temp"_a = pybind11::none(), "ndi"_a = 3, "nshr"_a = pybind11::none(), "n_threads"_a = 4, "tangent_mode"_a = simcoon::tangent_default, "corate"_a = pybind11::none(), "work_correction"_a = true, "tangent_output"_a = "box", "start"_a = pybind11::none(), "kinematic_form"_a = pybind11::none(), "DT"_a = pybind11::none(), "condense"_a = "spatial_face", "ncp"_a = "fischer_burmeister", "integrator"_a = "default", simcoon_docs::umat);
     m.def("umat_T", &launch_umat_T, "umat_name"_a, "etot"_a, "Detot"_a, "sigma"_a, "DR"_a, "props"_a, "statev"_a, "time"_a, "dtime"_a, "Wm"_a, "Wt"_a, "T"_a, "DT"_a, "ndi"_a = 3, "nshr"_a = pybind11::none(), "n_threads"_a = 4, "tangent_mode"_a = simcoon::tangent_default, "start"_a = pybind11::none(), "F0"_a = pybind11::none(), "F1"_a = pybind11::none(), "kinematic_form"_a = pybind11::none(), "condense"_a = "spatial_face", "tangent_output"_a = "box", "integrator"_a = "default", "ncp"_a = "fischer_burmeister", simcoon_docs::umat_T);
+
+    m.def("umat_start_warnings", &umat_start_warnings, "umat_name"_a, "props"_a, "thermomechanical"_a = false, simcoon_docs::umat_start_warnings);
 
     // Register the from-python converters for read and solver
     // tangent_mode named constants (see parameter.hpp): 0 = none/explicit,
