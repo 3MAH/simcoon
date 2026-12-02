@@ -77,12 +77,7 @@ def test_thermomechanical_solver_warns_and_stops():
             solve(step, "SMADI", props, 17, T_init=400.0, corate=3)
 
 
-@pytest.mark.parametrize("e11, integrator", [(0.03, "cutting_plane"), (0.011, "closest_point")])
-def test_batched_umat_raises(e11, integrator):
-    """sim.umat over several points: the exception of one point surfaces after the parallel loop.
-    The check runs on converged increments only: a closest-point solve that does not converge
-    beyond the limit asks for a step cut first, hence its smaller increment here."""
-    n = 4
+def _batched_start_call(e11, integrator, n=4):
     props = np.asfortranarray(np.tile(col(smadi(10.0, 4.0)), (1, n)))
     e = np.zeros((6, n), order="F")
     De = np.zeros((6, n), order="F")
@@ -90,10 +85,28 @@ def test_batched_umat_raises(e11, integrator):
     s = np.zeros((6, n), order="F")
     sv = np.zeros((17, n), order="F")
     F = np.asfortranarray(np.repeat(np.eye(3)[:, :, None], n, axis=2))
+    return sim.umat("SMADI", e, De, F, F, s, F, props, sv, 0.0, 1.0, np.zeros((4, n), order="F"),
+                    temp=np.full(n, 400.0), start=True, integrator=integrator)
+
+
+def test_batched_umat_raises():
+    """sim.umat over several points: the exception of one point surfaces after the parallel loop."""
     with pytest.warns(RuntimeWarning, match="C_M < C_A"):
         with pytest.raises(RuntimeError, match="negative dissipation"):
-            sim.umat("SMADI", e, De, F, F, s, F, props, sv, 0.0, 1.0, np.zeros((4, n), order="F"),
-                     temp=np.full(n, 400.0), start=True, integrator=integrator)
+            _batched_start_call(0.03, "cutting_plane")
+
+
+def test_batched_closest_point_raises_on_converged_increments():
+    """The check runs on converged increments only. Beyond the limit the closest-point solve
+    converges for some increments and asks for a step cut for others, depending on the platform."""
+    messages = []
+    with pytest.warns(RuntimeWarning, match="C_M < C_A"):
+        for e11 in np.linspace(0.010, 0.012, 21):
+            with pytest.raises(RuntimeError) as error:
+                _batched_start_call(e11, "closest_point")
+            messages.append(str(error.value))
+    assert all("negative dissipation" in m or "step cut" in m for m in messages)
+    assert any("negative dissipation" in m for m in messages)
 
 
 def _point_call(props, start, n=None, thermo=False):
