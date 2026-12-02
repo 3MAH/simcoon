@@ -214,7 +214,7 @@ namespace simcoon {
  *
  * @note Elastic convention: isotropic uses "Enu", cubic uses "EnuG" for L_iso / L_cubic
  * @note \f$ C_M < C_A \f$: an active transformation beyond the admissible Mises stress
- * \f$ \sigma^* \f$ stops the computation (std::runtime_error), see sma_check_dissipation() and the
+ * \f$ \sigma^* \f$ asks for a step cut (exception_inadmissible_trial), see sma_check_dissipation() and the
  * note of @ref umat_sma_unified_T.
  * @note flagT = 0 converts the given Ms, Mf, As, Af (read on the measured curve) into the model's
  *       temperatures through the smoothing exponents n1..n4; flagT = 1 uses them as given

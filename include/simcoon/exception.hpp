@@ -53,6 +53,14 @@ class exception_inv : public simcoon_error {
             : simcoon_error(msg) {}
     };
 
+// A trial state outside the admissible range of a law: cured by a smaller increment (step cut),
+// an error only when the increment cannot be cut further.
+class exception_inadmissible_trial : public simcoon_error {
+    public:
+        explicit exception_inadmissible_trial(const std::string& msg)
+            : simcoon_error(msg) {}
+    };
+
 class exception_sqrtmat_sympd : public simcoon_error {
     public:
         explicit exception_sqrtmat_sympd(const std::string& msg)

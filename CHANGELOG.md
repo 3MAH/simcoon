@@ -53,10 +53,12 @@ Removals and renames scheduled for the next major version (breaking, kept in 2.x
 ### Changed
 
 - Unified SMA laws (SMADI/SMADC/SMAAI/SMAAC, SMRDI/SMRDC/SMRAI/SMRAC, mechanical and
-  thermomechanical) with `C_M < C_A`: a converged increment where a transformation is active
-  under a non-positive threshold (negative dissipation) now stops the computation with a
-  `RuntimeError` naming the mechanism, the stress and the admissible limit, where it used to
-  run on. `solve`, `sim.umat` and `sim.umat_T` warn (`RuntimeWarning`, through
+  thermomechanical) with `C_M < C_A`: a state where a transformation is active
+  under a non-positive threshold (negative dissipation) is now refused, where it used to run on.
+  Such a state is a trial of the calling solver: `solve` cuts the increment and stops with a
+  `RuntimeError` naming the mechanism, the stress and the admissible limit only at the minimal
+  increment (`exception_inadmissible_trial` in C++); `sim.umat` and `sim.umat_T` raise
+  `sim.StepCut` (ratio 0.5) with the same message, for the host to retry with a smaller increment. `solve`, `sim.umat` and `sim.umat_T` warn (`RuntimeWarning`, through
   `umat_start_warnings`) with the limit at the start. Laws with
   `C_M >= C_A` and paths below the limit are unchanged, bit for bit. No activity threshold:
   a saturated martensite loaded elastically beyond the limit stops too (the bound penalty lets

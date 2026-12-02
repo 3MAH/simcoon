@@ -61,6 +61,17 @@ def test_solver_stops_beyond_the_limit(kw):
             _loop(smadi(10.0, 4.0), 400.0, **kw)
 
 
+@pytest.mark.parametrize("integrator", ["cutting_plane", "closest_point"])
+def test_coarse_increments_below_the_limit_run(integrator):
+    """A trial state of the solver beyond the limit is a step cut, not the end of the run."""
+    props = smadi(6.0, 5.0)
+    steps = [StepMeca(control=_UNIAXIAL, value=[0.05, 0, 0, 0, 0, 0], time=1.0, ninc=2, Dn_mini=0.01),
+             StepMeca(control=_UNIAXIAL, value=[0.0] * 6, time=1.0, ninc=2, Dn_mini=0.01)]
+    with pytest.warns(RuntimeWarning, match="C_M < C_A"):
+        r = solve(steps, "SMADI", props, 17, T_init=290.0, corate=3, integrator=integrator)
+    assert np.max(r["Stress"][0]) < 0.5 * sim.sma_dissipation_limit("SMADI", np.array(props))["sigma_limit"]
+
+
 def test_no_warning_when_the_lines_do_not_cross():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
@@ -92,8 +103,9 @@ def _batched_start_call(e11, integrator, n=4):
 def test_batched_umat_raises():
     """sim.umat over several points: the exception of one point surfaces after the parallel loop."""
     with pytest.warns(RuntimeWarning, match="C_M < C_A"):
-        with pytest.raises(RuntimeError, match="negative dissipation"):
+        with pytest.raises(sim.StepCut, match="negative dissipation") as error:
             _batched_start_call(0.03, "cutting_plane")
+    assert error.value.ratio == 0.5  # a trial state: the host retries with a smaller increment
 
 
 def test_batched_closest_point_raises_on_converged_increments():

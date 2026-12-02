@@ -537,6 +537,14 @@ void check_ncp_serves(const std::string &umat_name, const int &ncp, const bool &
 void check_integrator_serves(const std::string &umat_name, const int &tangent_mode, const bool &thermomechanical);
 
 /**
+ * @brief Whether an exception out of a kernel is a trial state outside the admissible range of the
+ *        law (exception_inadmissible_trial), which a smaller increment may cure.
+ * @details Tested inside the library: a module linking it cannot rely on a typed catch across
+ *          the shared-library boundary.
+ */
+bool is_inadmissible_trial(const std::exception &e);
+
+/**
  * @brief Warnings a law raises on its props before the first increment, without running it.
  *
  * The single entry of the start checks of every law: the solver and the point-wise Python entries

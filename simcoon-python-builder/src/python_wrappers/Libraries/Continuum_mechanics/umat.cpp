@@ -11,6 +11,7 @@
 #include <unordered_set>
 #include <vector>
 
+#include <simcoon/exception.hpp>
 #include <simcoon/python_wrappers/arma_to_numpy.hpp>
 #include <simcoon/python_wrappers/numpy_to_arma.hpp>
 #include <armadillo>
@@ -117,6 +118,26 @@ arma::vec::fixed<6> lab_start_stress(const arma::vec::fixed<6> &tau_start_tr, co
 // Raise simcoon.StepCut for a batch whose kernels asked for a smaller increment (tnew_dt < 1),
 // with the smallest ratio asked for. Serial context, GIL held. The inputs are copied before the
 // kernels run, so the caller's arrays are untouched and the call can simply be retried.
+[[noreturn]] void raise_step_cut(const std::string &msg, const double &ratio) {
+    py::object exc;
+    try {
+        exc = py::module_::import("simcoon.pyumat").attr("StepCut")(py::arg("ratio") = ratio,
+                                                                    py::arg("msg") = msg);
+    } catch (py::error_already_set &) {   // bare _core use, without the python package
+        exc = py::module_::import("simcoon._core").attr("StepCut")(msg);
+        exc.attr("ratio") = ratio;
+    }
+    PyErr_SetObject(reinterpret_cast<PyObject *>(Py_TYPE(exc.ptr())), exc.ptr());
+    throw py::error_already_set();
+}
+
+// A trial state outside the admissible range of the law (exception_inadmissible_trial): the same
+// request, with the message of the law. The host decides when the increment cannot be cut further.
+[[noreturn]] void raise_inadmissible_trial(const std::string &entry, const std::string &what) {
+    raise_step_cut(entry + ": " + what + " This state is a trial of the calling solver: discard this "
+                   "call and retry with a smaller increment (the input arrays are untouched).", 0.5);
+}
+
 [[noreturn]] void raise_step_cut(const std::string &entry, const std::vector<double> &tnew_dt) {
     std::vector<size_t> points;
     double ratio = 1.;
@@ -130,16 +151,7 @@ arma::vec::fixed<6> lab_start_stress(const arma::vec::fixed<6> &tau_start_tr, co
         + std::to_string(points.size()) + " material point(s), the first being point "
         + std::to_string(points.front()) + ". The batch entry cannot subdivide the increment: "
         "discard this call and retry with a smaller increment (the input arrays are untouched).";
-    py::object exc;
-    try {
-        exc = py::module_::import("simcoon.pyumat").attr("StepCut")(py::arg("ratio") = ratio,
-                                                                    py::arg("msg") = msg);
-    } catch (py::error_already_set &) {   // bare _core use, without the python package
-        exc = py::module_::import("simcoon._core").attr("StepCut")(msg);
-        exc.attr("ratio") = ratio;
-    }
-    PyErr_SetObject(reinterpret_cast<PyObject *>(Py_TYPE(exc.ptr())), exc.ptr());
-    throw py::error_already_set();
+    raise_step_cut(msg, ratio);
 }
 
 // NCPMethod code of the ncp name of sim.umat / sim.umat_T
@@ -778,6 +790,7 @@ void require_writable_Detot(const py::array_t<double> &Detot_py, const simcoon::
 				Lt_s = (tangent_out == tangent_out_material) ? dSdE : simcoon::DSDE_2_Dsigma_LieDD(dSdE, F1_s);
 			}
 		};
+		try {
 		if (serial) {
 			// PYEXT calls back into Python: it must stay on the calling thread (which holds the
 			// GIL, so the gil_scoped_acquire in the bridge is a no-op). A plain loop, not
@@ -791,6 +804,11 @@ void require_writable_Detot(const py::array_t<double> &Detot_py, const simcoon::
 			}
 		} else {
 			parallel_for_nogil(nb_points, point_kernel, n_threads);
+		}
+		}
+		catch (const std::exception &e) {
+			if (simcoon::is_inadmissible_trial(e)) raise_inadmissible_trial("umat", e.what());
+			throw;
 		}
 		// A built-in kernel asks for a smaller increment through tnew_dt (e.g. the modular
 		// engine on a non-finite or runaway return mapping, statev left untouched): surface it.
@@ -1194,7 +1212,11 @@ void require_writable_Detot(const py::array_t<double> &Detot_py, const simcoon::
 			}
 			tnew_dt[pt] = tnew_dt_pt;
 		};
-		parallel_for_nogil(nb_points, thermal_point_kernel, n_threads);
+		try { parallel_for_nogil(nb_points, thermal_point_kernel, n_threads); }
+		catch (const std::exception &e) {
+			if (simcoon::is_inadmissible_trial(e)) raise_inadmissible_trial("umat_T", e.what());
+			throw;
+		}
 		if (std::any_of(tnew_dt.begin(), tnew_dt.end(), [](double r) { return r < 1.; }))
 			raise_step_cut("umat_T", tnew_dt);
 		if (cs.active()) write_back_free_strain(Detot_py, wb_rows, Detot_W);

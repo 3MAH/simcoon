@@ -24,6 +24,7 @@ along with simcoon.  If not, see <http://www.gnu.org/licenses/>.
 #include <stdexcept>
 #include <string>
 #include <armadillo>
+#include <simcoon/exception.hpp>
 #include <simcoon/parameter.hpp>
 #include <simcoon/Continuum_mechanics/Functions/contimech.hpp>
 #include <simcoon/Continuum_mechanics/Functions/constitutive.hpp>
@@ -193,7 +194,7 @@ void sma_check_dissipation(const std::string &where, const arma::vec &sigma, con
         << "). C_M < C_A: the forward and reverse transformation lines cross at high stress; the law is "
            "admissible below a Mises stress of " << sma_dissipation_limit_stress(Y0t, D, Hmin, Hmax, k1, sigmacrit)
         << " only. Lower the load or use C_M >= C_A.";
-    throw std::runtime_error(msg.str());
+    throw exception_inadmissible_trial(msg.str());
 }
 
 } // namespace simcoon

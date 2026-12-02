@@ -207,7 +207,7 @@ namespace simcoon{
  * lines of the phase diagram cross at high stress: \f$ Y^t_F \f$ vanishes at the Mises stress
  * \f$ \sigma^* \f$ (sma_dissipation_limit_stress()) and the dissipation is negative beyond. On a
  * converged increment with \f$ D < 0 \f$, an active transformation (\f$ \Delta\xi > 0 \f$) whose
- * threshold is not positive stops the computation with a std::runtime_error
+ * threshold is not positive asks for a step cut with an exception_inadmissible_trial
  * (sma_check_dissipation()); an increment that asked for a step cut is not tested.
  * sma_dissipation_limit() gives \f$ \sigma^* \f$ from the props before a run.
  * Active means \f$ \Delta\xi > 10^{-12} \f$ (simcoon::iota), with no activity threshold: a saturated

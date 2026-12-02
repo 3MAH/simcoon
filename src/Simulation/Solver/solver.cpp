@@ -768,6 +768,9 @@ int solver_run(std::vector<block> &blocks, const double &T_init, const solver_ou
                                 catch (const simcoon::exception_det &) {
                                     step_cut_or_rethrow(Dtinc_cur, sptr_meca->Dn_mini, div_tnew_dt_solver, tnew_dt, compteur);
                                 }
+                                catch (const simcoon::exception_inadmissible_trial &) {
+                                    step_cut_or_rethrow(Dtinc_cur, sptr_meca->Dn_mini, div_tnew_dt_solver, tnew_dt, compteur);
+                                }
 
                                 // The inforce path skips the branches above: recompute DTime from the accepted fraction.
                                 DTime = Dtinc*sptr_meca->times(inc);
@@ -1198,6 +1201,9 @@ int solver_run(std::vector<block> &blocks, const double &T_init, const solver_ou
                                     step_cut_or_rethrow(Dtinc_cur, sptr_thermomeca->Dn_mini, div_tnew_dt_solver, tnew_dt, compteur);
                                 }
                                 catch (const simcoon::exception_det &) {
+                                    step_cut_or_rethrow(Dtinc_cur, sptr_thermomeca->Dn_mini, div_tnew_dt_solver, tnew_dt, compteur);
+                                }
+                                catch (const simcoon::exception_inadmissible_trial &) {
                                     step_cut_or_rethrow(Dtinc_cur, sptr_thermomeca->Dn_mini, div_tnew_dt_solver, tnew_dt, compteur);
                                 }
 

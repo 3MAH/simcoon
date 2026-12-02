@@ -234,6 +234,11 @@ void check_integrator_serves(const std::string &umat_name, const int &tangent_mo
     }
 }
 
+bool is_inadmissible_trial(const std::exception &e)
+{
+    return dynamic_cast<const exception_inadmissible_trial *>(&e) != nullptr;
+}
+
 std::vector<std::string> umat_start_warnings(const std::string &umat_name, const arma::vec &props, const bool &thermomechanical)
 {
     std::vector<std::string> messages;

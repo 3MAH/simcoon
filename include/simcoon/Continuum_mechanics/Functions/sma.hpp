@@ -125,20 +125,21 @@ SMADissipationLimit sma_dissipation_limit(const std::string &umat_name, const ar
                                           const bool &thermomechanical = false);
 
 /**
- * @brief Stops the computation when an active transformation of a converged increment dissipates
- *        a negative energy.
+ * @brief Refuses a state where an active transformation dissipates a negative energy.
  *
  * Thresholds at the converged state: \f$ Y^t_F = Y_0^t + D\,H_{cur}\,\bar\sigma \f$ and
  * \f$ Y^t_R = Y_0^t + D\,\boldsymbol{\sigma}:\bar{\boldsymbol{\varepsilon}}^T \f$. The dissipation of a
  * mechanism is its threshold times its multiplier, so \f$ \Delta\xi > 0 \f$ with \f$ Y^t \leq 0 \f$
  * violates the second principle. Only reachable when \f$ D < 0 \f$ (\f$ C_M < C_A \f$): the kernels
- * call it under that condition, on a converged increment only.
+ * call it under that condition, when their local solve has converged. The state is a trial of the
+ * calling solver, not necessarily its converged increment: the exception asks for a step cut, and
+ * is an error only at the minimal increment (solver) or for the host to decide (sim.umat: StepCut).
  *
  * @param where the kernel, for the error message
  * @param sigma converged stress
  * @param ETMean mean transformation strain \f$ \bar{\boldsymbol{\varepsilon}}^T \f$ of the converged state
  * @param Ds multipliers of the increment (forward, reverse)
- * @throw std::runtime_error naming the mechanism, the stress, the threshold and \f$ \sigma^* \f$
+ * @throw exception_inadmissible_trial naming the mechanism, the stress, the threshold and \f$ \sigma^* \f$
  */
 void sma_check_dissipation(const std::string &where, const arma::vec &sigma, const arma::vec &ETMean,
                            const arma::vec &Ds, const double &Y0t, const double &D, const double &Hmin,
