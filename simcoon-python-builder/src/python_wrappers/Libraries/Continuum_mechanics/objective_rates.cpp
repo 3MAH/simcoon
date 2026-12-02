@@ -165,14 +165,35 @@ py::array_t<double> Delta_log_strain(const py::array_t<double> &D, const py::arr
     return simpy::arma_to_numpy::mat_to_arr(Delta_log_strain, copy);
 }
 
-//This function computes the logarithmic strain velocity and the logarithmic spin, along with the correct rotation increment
+// Converts a tangent modulus between the box, material and spatial forms. Every key is the
+// name of the simcoon function it calls: Dtau* keys work on the Kirchhoff measure (no J),
+// Dsigma* keys on the Cauchy measure (1/J).
 py::array_t<double> Lt_convert(const py::array_t<double> &Lt, const py::array_t<double> &F, const py::array_t<double> &stress, const std::string &converter_key, const unsigned int &n_threads) {
-    static const std::map<string, int> list_Lt_convert = { {"Dsigma_LieDD_2_DSDE",0}, {"DsigmaDe_2_DSDE",1},{"DsigmaDe_JaumannDD_2_DSDE",2}, {"Dsigma_LieDD_Dsigma_JaumannDD",3}, {"Dsigma_LieDD_Dsigma_GreenNaghdiDD",4}, {"Dsigma_LieDD_Dsigma_logarithmicDD",5}, {"DsigmaDe_GreenNaghdiDD_2_DSDE",6}, {"DSDE_2_Dsigma_GreenNaghdiDD",7}, {"DSDE_2_Dsigma_JaumannDD",8}, {"DSDE_2_Dsigma_LieDD",9}, {"DSDE_2_Dsigma_logarithmicDD",10}, {"DTDH_2_DSDE",11}};
-    // guarded lookup: operator[] would default-insert 0 = Dsigma_LieDD_2_DSDE, so a
-    // misspelled or renamed key silently performed a DIFFERENT conversion and returned a
-    // plausible-looking wrong tangent. fedoo selects this key from a table, where the
-    // symptom would have been poor Newton convergence rather than an error.
-    const auto it_convert = list_Lt_convert.find(converter_key);
+    static const std::map<string, int> list_Lt_convert = {
+        // Kirchhoff tangent (the box a UMAT returns, or a Lie tangent of tau) -> dS/dE
+        {"Dtau_LieDD_2_DSDE",0}, {"DtauDe_2_DSDE",1}, {"DtauDe_JaumannDD_2_DSDE",2}, {"DtauDe_GreenNaghdiDD_2_DSDE",6}, {"DTDH_2_DSDE",11},
+        // dS/dE -> Kirchhoff spatial tangent: exact inverses of the keys above
+        {"DSDE_2_Dtau_LieDD",12}, {"DSDE_2_Dtau_JaumannDD",13}, {"DSDE_2_Dtau_GreenNaghdiDD",14}, {"DSDE_2_Dtau_logarithmicDD",15},
+        // dS/dE -> Cauchy spatial tangent, and changes of objective rate on the Cauchy measure
+        {"DSDE_2_Dsigma_GreenNaghdiDD",7}, {"DSDE_2_Dsigma_JaumannDD",8}, {"DSDE_2_Dsigma_LieDD",9}, {"DSDE_2_Dsigma_logarithmicDD",10},
+        {"Dsigma_LieDD_Dsigma_JaumannDD",3}, {"Dsigma_LieDD_Dsigma_GreenNaghdiDD",4}, {"Dsigma_LieDD_Dsigma_logarithmicDD",5}};
+    // former names of the Kirchhoff keys: they never applied the Cauchy (J) scaling
+    static const std::map<string, string> renamed_keys = {
+        {"Dsigma_LieDD_2_DSDE","Dtau_LieDD_2_DSDE"}, {"DsigmaDe_2_DSDE","DtauDe_2_DSDE"},
+        {"DsigmaDe_JaumannDD_2_DSDE","DtauDe_JaumannDD_2_DSDE"}, {"DsigmaDe_GreenNaghdiDD_2_DSDE","DtauDe_GreenNaghdiDD_2_DSDE"}};
+    std::string key = converter_key;
+    const auto it_renamed = renamed_keys.find(key);
+    if (it_renamed != renamed_keys.end()) {
+        const std::string message = "Lt_convert: the key '" + key + "' is renamed '" + it_renamed->second
+            + "': it converts a Kirchhoff tangent (no J factor). The former name is deprecated.";
+        if (PyErr_WarnEx(PyExc_DeprecationWarning, message.c_str(), 1) < 0) {
+            throw py::error_already_set();
+        }
+        key = it_renamed->second;
+    }
+    // guarded lookup: operator[] would default-insert 0, so a misspelled key silently
+    // performed a DIFFERENT conversion and returned a plausible-looking wrong tangent.
+    const auto it_convert = list_Lt_convert.find(key);
     if (it_convert == list_Lt_convert.end()) {
         std::string valid;
         for (const auto &kv : list_Lt_convert) { valid += (valid.empty() ? "" : ", ") + kv.first; }
@@ -181,25 +202,23 @@ py::array_t<double> Lt_convert(const py::array_t<double> &Lt, const py::array_t<
     }
     const int select = it_convert->second;
 
-    // The box tangent convention is Lt = d(tau_hat)/d(De): the Kirchhoff, log/Hencky-rate,
-    // no-J corotational tangent that every simcoon UMAT now returns. Split by role:
-    //  * INVERSE keys (consume the box Lt -> material dS/dE): use the no-J Dtau_* family so
-    //    the box's Kirchhoff tangent is NOT spuriously multiplied by J (the J double-count
-    //    fix). Stress is promoted to Kirchhoff (tau = J*sigma) internally.
-    //  * FORWARD / CROSS keys (produce dsigma/dCorate, the Cauchy spatial tangent fedoo
-    //    consumes -- "dsigma_dD"): KEEP the Cauchy (1/J) Dsigma_* family, taking the Cauchy
-    //    sigma directly. (fedoo: dS/dE = DsigmaDe_2_DSDE(box_Lt); dsigma/dD = DSDE_2_Dsigma_*.)
+    // stress is always the Cauchy stress: the Kirchhoff keys promote it (tau = J*sigma).
     auto convert_pt = [select](const mat &Lt_pt, const mat &F_pt, const mat &sig_pt) -> mat {
         double Jdet = det(F_pt);
         mat tau = Jdet*sig_pt;                 // Kirchhoff = J * Cauchy (both spatial)
         switch (select) {
-            // inverse: box d(tau_hat)/d(De) (Kirchhoff, no-J) -> material dS/dE
+            // Kirchhoff tangent -> material dS/dE
             case 0:  return simcoon::Dtau_LieDD_2_DSDE(Lt_pt, F_pt);
             case 1:  return simcoon::DtauDe_2_DSDE(Lt_pt, F_pt, tau);
             case 2:  return simcoon::DtauDe_JaumannDD_2_DSDE(Lt_pt, F_pt, tau);
             case 6:  return simcoon::DtauDe_GreenNaghdiDD_2_DSDE(Lt_pt, F_pt, tau);
             case 11: return simcoon::DtauDe_corate_2_DSDE(Lt_pt, simcoon::corate_type_total, F_pt, tau);   // total formulation: box dT/dH
-            // Cauchy spatial-tangent menu (dsigma/dD, 1/J) -- fedoo's material Jacobian
+            // material dS/dE -> Kirchhoff spatial tangent
+            case 12: return simcoon::DSDE_2_Dtau_LieDD(Lt_pt, F_pt);
+            case 13: return simcoon::DSDE_2_Dtau_JaumannDD(Lt_pt, F_pt, tau);
+            case 14: return simcoon::DSDE_2_Dtau_GreenNaghdiDD(Lt_pt, F_pt, tau);
+            case 15: return simcoon::DSDE_2_Dtau_logarithmicDD(Lt_pt, F_pt, tau);
+            // Cauchy spatial tangent (dsigma/dD, 1/J)
             case 3:  return simcoon::Dsigma_LieDD_Dsigma_JaumannDD(Lt_pt, sig_pt);
             case 4:  return simcoon::Dsigma_LieDD_Dsigma_GreenNaghdiDD(Lt_pt, F_pt, sig_pt);
             case 5:  return simcoon::Dsigma_LieDD_Dsigma_logarithmicDD(Lt_pt, F_pt, sig_pt);

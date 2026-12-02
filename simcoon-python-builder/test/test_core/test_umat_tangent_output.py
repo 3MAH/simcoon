@@ -13,8 +13,8 @@ import simcoon as sim
 N = 150  # past the parallel cutoff (100)
 
 # box -> dS/dE key of each corate in Lt_convert (corate 5 has no key: it is checked through 'spatial')
-BOX_TO_DSDE = {0: "DsigmaDe_JaumannDD_2_DSDE", 1: "DsigmaDe_GreenNaghdiDD_2_DSDE",
-               2: "DsigmaDe_2_DSDE", 3: "DsigmaDe_2_DSDE", 4: "Dsigma_LieDD_2_DSDE"}
+BOX_TO_DSDE = {0: "DtauDe_JaumannDD_2_DSDE", 1: "DtauDe_GreenNaghdiDD_2_DSDE",
+               2: "DtauDe_2_DSDE", 3: "DtauDe_2_DSDE", 4: "Dtau_LieDD_2_DSDE"}
 
 LAWS = {  # name: (props, nstatev, strain increment)
     "EPICP": ([200000.0, 0.3, 0.0, 300.0, 1000.0, 0.5], 8, [4e-3, -1e-3, -1e-3, 2e-3, 0.0, 1e-3]),
@@ -72,7 +72,7 @@ def test_total_formulation_fused_tangent_matches_lt_convert(name):
     np.testing.assert_allclose(spatial, sim.Lt_convert(material, F1, sigma, "DSDE_2_Dsigma_LieDD"),
                                rtol=0, atol=1e-10 * scale)
     # not the log map of corates 2 and 3: the stress here is far from coaxial with U
-    assert np.abs(material - sim.Lt_convert(box, F1, sigma, "DsigmaDe_2_DSDE")).max() > 1e-6 * scale
+    assert np.abs(material - sim.Lt_convert(box, F1, sigma, "DtauDe_2_DSDE")).max() > 1e-6 * scale
 
 
 def test_a_law_built_on_F_has_one_material_tangent():

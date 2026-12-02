@@ -644,6 +644,9 @@ former name; default ``3``, log_R)
 selecting the rate that tangent is expressed in. The default is contract-preserving: corates 2 and 3 resolve to the same exact map, so it
 returns precisely the box the finite kernels used to produce unconditionally. Rescaling that
 tangent by :math:`1/J` at the boundary would break ``Lt_convert`` by exactly :math:`J`.
+The ``Lt_convert`` keys that take this box carry the Kirchhoff name (``DtauDe_2_DSDE``,
+``DtauDe_JaumannDD_2_DSDE``, ``DtauDe_GreenNaghdiDD_2_DSDE``, ``Dtau_LieDD_2_DSDE``); the ``Dsigma``
+keys work on the Cauchy measure.
 
 Integrator and tangent operator
 ===============================

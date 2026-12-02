@@ -65,7 +65,7 @@ def test_batched_lt_convert_does_not_leak():
 
     def fedoo_pair():
         # fedoo's stress_equilibrium: box tangent -> dS/dE, then -> dsigma/dD
-        dsde = sim.Lt_convert(Lt, F, stress, "DsigmaDe_2_DSDE")
+        dsde = sim.Lt_convert(Lt, F, stress, "DtauDe_2_DSDE")
         sim.Lt_convert(dsde, F, stress, "DSDE_2_Dsigma_logarithmicDD")
 
     for _ in range(10):
