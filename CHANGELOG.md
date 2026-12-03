@@ -39,6 +39,16 @@ Removals and renames scheduled for the next major version (breaking, kept in 2.x
 
 ### Added
 
+- `sma_dissipation_limit` (C++ and `sim.sma_dissipation_limit(umat_name, props,
+  thermomechanical=False)`): `D`, `Y0t` and the admissible Mises stress `sigma_limit` of a unified
+  SMA law (SMA*, SMR*) from its props. With `C_M < C_A` the forward and reverse transformation
+  lines cross at high stress and the transformation threshold vanishes at `sigma_limit`.
+- `umat_start_warnings` (C++ and `sim.umat_start_warnings(umat_name, props,
+  thermomechanical=False)`): the warnings a law raises on its props before the first increment,
+  the single entry of the start checks of every law. `sim.umat` and `sim.umat_T` raise them as
+  `RuntimeWarning` on a start call (once per distinct props column) and `solve` at the beginning
+  of a run, so a host code that initialises its points with `start=True` needs no knowledge of
+  the law. First check served: the unified SMA laws with `C_M < C_A`.
 - `sim.umat_sizes(umat_name, props=None, thermomechanical=False)` (C++ `umat_sizes_of`): the
   minimal number of props and state variables of a law on its mechanical or thermomechanical
   face, `None` where the library cannot tell (UMEXT, UMABA, UMANS, PYEXT, the mean-field
@@ -50,6 +60,17 @@ Removals and renames scheduled for the next major version (breaking, kept in 2.x
 
 ### Changed
 
+- Unified SMA laws (SMADI/SMADC/SMAAI/SMAAC, SMRDI/SMRDC/SMRAI/SMRAC, mechanical and
+  thermomechanical) with `C_M < C_A`: a state where a transformation is active
+  under a non-positive threshold (negative dissipation) is now refused, where it used to run on.
+  Such a state is a trial of the calling solver: `solve` cuts the increment and stops with a
+  `RuntimeError` naming the mechanism, the stress and the admissible limit only at the minimal
+  increment (`exception_inadmissible_trial` in C++); `sim.umat` and `sim.umat_T` raise
+  `sim.StepCut` (ratio 0.5) with the same message, for the host to retry with a smaller increment. `solve`, `sim.umat` and `sim.umat_T` warn (`RuntimeWarning`, through
+  `umat_start_warnings`) with the limit at the start. Laws with
+  `C_M >= C_A` and paths below the limit are unchanged, bit for bit. No activity threshold:
+  a saturated martensite loaded elastically beyond the limit stops too (the bound penalty lets
+  `xi` creep there).
 - **Breaking: the `Lt_convert` keys `Dsigma_LieDD_2_DSDE`, `DsigmaDe_2_DSDE`,
   `DsigmaDe_JaumannDD_2_DSDE` and `DsigmaDe_GreenNaghdiDD_2_DSDE` now convert a Cauchy
   tangent.** Up to 2.6 the binding sent them to the Kirchhoff relations (no `J` factor)

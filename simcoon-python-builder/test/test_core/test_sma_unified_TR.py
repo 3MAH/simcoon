@@ -21,6 +21,9 @@ DFA_ISO = [0.5, 0.5, 0.5, 1.5, 1.5, 1.5, 0.0]  # F, G, H, L, M, N, K: von Mises 
 TR_VARIANTS = [("SMRDI", []), ("SMRAI", DFA_ISO)]
 T_START, T_COLD, T_HOT = 353.15, 253.15, 373.15  # above Af, below Mf, above Af
 EPS_MAX = 0.04
+# C_M < C_A: the law is admissible below sma_dissipation_limit (1212 MPa here). The martensite
+# loaded without reorientation stays elastic, so its strain is kept under that stress.
+EPS_ELASTIC = 0.017
 I_XI = 1
 
 
@@ -28,21 +31,21 @@ def reo(y_reo, h_reo=5000.0):
     return [y_reo, h_reo, 0.05, 1e-6, 1e-3, 1.0, 1e8]
 
 
-def shape_memory_cycle(ninc=100):
+def shape_memory_cycle(ninc=100, eps=EPS_MAX):
     free = ["stress"] * 6
     uni = ["strain"] + ["stress"] * 5
     zero = [0.0] * 6
     return [Block(steps=[
         StepMeca(control=free, value=zero, time=1.0, ninc=ninc, T_final=T_COLD, Dn_mini=0.01),
-        StepMeca(control=uni, value=[EPS_MAX, 0, 0, 0, 0, 0], time=1.0, ninc=ninc, Dn_mini=0.01),
+        StepMeca(control=uni, value=[eps, 0, 0, 0, 0, 0], time=1.0, ninc=ninc, Dn_mini=0.01),
         StepMeca(control=free, value=zero, time=1.0, ninc=ninc, Dn_mini=0.01),
         StepMeca(control=free, value=zero, time=1.0, ninc=2 * ninc, T_final=T_HOT, Dn_mini=0.01),
     ])]
 
 
-def solve(name, props, nstatev):
+def solve(name, props, nstatev, eps=EPS_MAX):
     t0 = time.perf_counter()
-    res = sim.solver.solve(shape_memory_cycle(), name, np.asarray(props, dtype=float), nstatev,
+    res = sim.solver.solve(shape_memory_cycle(eps=eps), name, np.asarray(props, dtype=float), nstatev,
                            T_init=T_START, corate=3)
     elapsed = time.perf_counter() - t0
     assert res.status == 0
@@ -53,7 +56,7 @@ def solve(name, props, nstatev):
 @pytest.fixture(scope="module")
 def smadi():
     """Transformation-only reference, and the healthy wall-clock of this path on this machine."""
-    return solve("SMADI", SMADI, 17)
+    return solve("SMADI", SMADI, 17, eps=EPS_ELASTIC)
 
 
 def assert_no_crawl(elapsed, reference):
@@ -75,14 +78,26 @@ def test_zero_stress_thermal_steps(name, extra, smadi):
 
 @pytest.mark.parametrize("name, extra", TR_VARIANTS)
 def test_reorientation_off_loads_martensite_like_smadi(name, extra, smadi):
-    """Y_Reo out of reach: the cooled martensite loads elastically to 2.8 GPa, as SMADI does,
-    through the band where Y0t + D Hcur Mises(sigma) changes sign."""
+    """Y_Reo out of reach: the cooled martensite loads elastically, as SMADI does, up to the
+    edge of the admissible range, where Y0t + D Hcur Mises(sigma) comes close to zero."""
     ref, t_ref = smadi
-    res, elapsed = solve(name, SMADI + extra + reo(1e10), 30)
+    res, elapsed = solve(name, SMADI + extra + reo(1e10), 30, eps=EPS_ELASTIC)
     assert_no_crawl(elapsed, t_ref)
-    assert res["Stress"][0].max() > 2500.0
+    limit = sim.sma_dissipation_limit(name, np.asarray(SMADI + extra + reo(1e10), dtype=float))
+    assert 0.95 * limit["sigma_limit"] < res["Stress"][0].max() < limit["sigma_limit"]
     np.testing.assert_allclose(res["Stress"], ref["Stress"], rtol=0, atol=0.5)
     np.testing.assert_allclose(res["Statev"][I_XI], ref["Statev"][I_XI], rtol=0, atol=1e-4)
+
+
+@pytest.mark.parametrize("name, props, nstatev", [
+    ("SMADI", SMADI, 17), ("SMRDI", SMADI + reo(1e10), 30), ("SMRAI", SMADI + DFA_ISO + reo(1e10), 30)])
+def test_saturated_martensite_stops_beyond_the_admissible_stress(name, props, nstatev):
+    """Beyond the limit the transformation lines have crossed whatever xi: the bound penalty lets
+    xi creep at saturation (about 3e-7 per increment), which counts as an active transformation
+    under a negative threshold and stops the computation, by design."""
+    with pytest.raises(RuntimeError, match="negative dissipation of the forward transformation"):
+        sim.solver.solve(shape_memory_cycle(), name, np.asarray(props, dtype=float), nstatev,
+                         T_init=T_START, corate=3)
 
 
 @pytest.mark.parametrize("name, extra", TR_VARIANTS)

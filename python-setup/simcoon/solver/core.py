@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import warnings
 from typing import Any, Callable, Optional, Sequence, Union
 
 import numpy as np
@@ -14,6 +15,15 @@ from .blocks import Block, StepMeca, StepThermomeca
 from .maps import INTEGRATORS, NCP_METHODS, TANGENT_MODES, as_code, kinematic_code, tangent_default
 from .micromechanics import MeanFieldScheme, _scheme_pair, to_phase_dicts, euler_angles
 from .results import SolverResults
+
+
+def _warn_at_start(umat_name, props, blocks):
+    """Raise the start warnings of a built-in law (``umat_start_warnings``) once per solve."""
+    thermomechanical = any(isinstance(st, StepThermomeca) for b in blocks for st in b.steps)
+    for message in _core.umat_start_warnings(
+        umat_name, np.asarray(props, dtype=float).ravel(), thermomechanical
+    ):
+        warnings.warn(message, RuntimeWarning, stacklevel=3)
 
 
 def solve(
@@ -156,6 +166,7 @@ def solve(
                 "props and nstatev are required when umat_name is a built-in model name"
             )
         law_ctx = contextlib.nullcontext()
+        _warn_at_start(umat_name, props, blocks)
     else:
         # Python law: served under PYEXT for the duration of the solve. The thermomechanical
         # dispatch (select_umat_T) has no PYEXT entry, so reject those blocks here with a clear

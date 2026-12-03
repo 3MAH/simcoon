@@ -188,6 +188,13 @@ Unchanged dedicated implementations (out of the modular scope):
 
 - **SMA**: SMADI/SMADC/SMAAI/SMAAC (unified),
   SMRDI/SMRDC/SMRAI/SMRAC (unified with reorientation), SMAMO/SMAMC (monocrystal).
+  With :math:`C_M < C_A` the forward and reverse transformation lines of the unified laws cross
+  at high stress, and the transformation dissipates a negative energy beyond the Mises stress
+  :math:`\sigma^*` where the threshold :math:`Y_0^t + D\,H^{cur}\,\bar\sigma` vanishes.
+  ``sim.sma_dissipation_limit(umat_name, props)`` returns :math:`\sigma^*`; ``solve``, and
+  ``sim.umat`` / ``sim.umat_T`` on a start call, warn with it (``RuntimeWarning``, the messages of
+  ``sim.umat_start_warnings``) and the kernels stop the computation (``RuntimeError``) when a
+  transformation is active beyond it.
 - **Finite strain**: HYPOO (hypoelastic orthotropic), SNTVE (Saint-Venant),
   OGDEN (isochoric principal stretches, props = ``N, kappa, mu_1, alpha_1, ...``)
   are kernels built on :math:`\mathbf{F}`. The invariant-based hyperelastic names

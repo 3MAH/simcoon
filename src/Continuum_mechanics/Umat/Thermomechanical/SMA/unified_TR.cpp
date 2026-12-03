@@ -904,6 +904,9 @@ void umat_sma_unified_TR_T(const string &umat_name, const vec &Etot, const vec &
 
     const vec DET = ET - ET_start;
     const mat flows = join_rows(lambdaTF, lambdaTR, lambdaReo);
+    // C_M < C_A: the transformation lines cross at high stress
+    if ((D < 0.) && (tnew_dt >= 1.)) sma_check_dissipation("umat_sma_unified_TR_T (" + umat_name + ")", sigma, ETMean, Ds_j, Y0t, D, Hmin, Hmax, k1, sigmacrit);
+
     const double Dgamma_loc = 0.5*sum((sigma_start+sigma)%DET) + 0.5*(A_start(0) + A_end(0))*Ds_j(0) + 0.5*(A_start(1) + A_end(1))*Ds_j(1)
                             + 0.5*sum((A_Reo_start + A_Reo)%DEReo);
 

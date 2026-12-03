@@ -36,6 +36,7 @@
 #include <sstream>
 #include <armadillo>
 #include <memory>
+#include <sstream>
 #include <dylib.hpp>
 #include <filesystem>
 
@@ -48,6 +49,7 @@
 #include <simcoon/Continuum_mechanics/Functions/stress.hpp>
 #include <simcoon/Continuum_mechanics/Functions/transfer.hpp>
 #include <simcoon/Continuum_mechanics/Functions/objective_rates.hpp>
+#include <simcoon/Continuum_mechanics/Functions/sma.hpp>
 #include <simcoon/Continuum_mechanics/Umat/umat_smart.hpp>
 #include <simcoon/Continuum_mechanics/Umat/condensed_state.hpp>
 #include <simcoon/Continuum_mechanics/Umat/umat_plugin_api.hpp>
@@ -342,6 +344,34 @@ void check_integrator_serves(const std::string &umat_name, const int &tangent_mo
                                     "names it serves, the SMA kernels); '" + umat_name + "'"
                                     + (thermomechanical ? " (thermomechanical)" : "") + " has none");
     }
+}
+
+bool is_inadmissible_trial(const std::exception &e)
+{
+    return dynamic_cast<const exception_inadmissible_trial *>(&e) != nullptr;
+}
+
+std::vector<std::string> umat_start_warnings(const std::string &umat_name, const arma::vec &props, const bool &thermomechanical)
+{
+    std::vector<std::string> messages;
+    const umat_entry *entry = umat_entry_of(umat_name);
+    if (entry == nullptr) return messages;
+    const UmatKernel kernel = thermomechanical ? entry->thermomechanical : entry->mechanical;
+
+    if ((kernel == UmatKernel::sma_unified) || (kernel == UmatKernel::sma_unified_R)) {
+        try {
+            const SMADissipationLimit lim = sma_dissipation_limit(umat_name, props, thermomechanical);
+            if (lim.D < 0.) {
+                std::ostringstream msg;
+                msg << umat_name << ": C_M < C_A, the forward and reverse transformation lines cross at high stress. "
+                    << "The law is admissible below a Mises stress of " << lim.sigma_limit
+                    << " only; the computation stops if a transformation is active beyond it (negative dissipation).";
+                messages.push_back(msg.str());
+            }
+        }
+        catch (const std::invalid_argument &) {}
+    }
+    return messages;
 }
 
 int kernel_tangent_mode(const int &integrator, const int &tangent_mode, const std::string &umat_name)

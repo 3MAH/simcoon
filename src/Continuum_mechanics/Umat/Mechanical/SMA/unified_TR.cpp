@@ -819,6 +819,9 @@ void umat_sma_unified_TR(const string &umat_name, const vec &Etot, const vec &DE
                       * (HReo * (areo % Ir05()));
 
     // energy partition: Wm_ir = 0
+    // C_M < C_A: the transformation lines cross at high stress
+    if ((D < 0.) && (tnew_dt >= 1.)) sma_check_dissipation("umat_sma_unified_TR (" + umat_name + ")", stress, ETMean, Ds_j, Y0t, D, Hmin, Hmax, k1, sigmacrit);
+
     const double DxiF = Ds_j(0);
     const double DxiR = Ds_j(1);
     double Dgamma_loc = 0.5*sum((stress_start+stress) % (DETF - DETR + DEReo))

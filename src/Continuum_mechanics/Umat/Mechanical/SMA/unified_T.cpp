@@ -688,6 +688,9 @@ void umat_sma_unified_T(const string &umat_name, const vec &Etot, const vec &DEt
     A_xiF -= lagrange_pow_1(xi, c_lambda, p0_lambda, n_lambda, alpha_lambda);
     A_xiR -= lagrange_pow_0(xi, c_lambda, p0_lambda, n_lambda, alpha_lambda);
 
+    // C_M < C_A: the transformation lines cross at high stress
+    if ((D < 0.) && (tnew_dt >= 1.)) sma_check_dissipation("umat_sma_unified_T (" + umat_name + ")", stress, ETMean, Ds_j, Y0t, D, Hmin, Hmax, k1, sigmacrit);
+
     //Preliminaries for the computation of mechanical work
     const double DxiF = Ds_j(0);
     const double DxiR = Ds_j(1);
