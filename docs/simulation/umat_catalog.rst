@@ -410,6 +410,21 @@ Unchanged dedicated implementations (out of the modular scope):
 - **Plugins**: UMEXT (external dylib), UMABA (Abaqus wrapper).
 - **Python**: PYEXT (registered Python law; ``props``/``nstatev`` from the object).
 
+Sizes of the props and state variables
+======================================
+
+``sim.umat_sizes(umat_name, props=None, thermomechanical=False)`` returns the minimal number of
+props and of state variables of a law, as ``{"nprops": ..., "nstatev": ...}``. The laws whose
+sizes follow from a count in their props (the branches of PRONK and ZENNK, the terms of OGDEN and
+SWANH, the fibre families of HOLZA, the surfaces of EPHIN and EPCHG, the variants of SMAMO and
+SMAMC) and the names served by the modular engine, for their state variables, need ``props``.
+``None`` marks a size the library does not hold: UMEXT, UMABA, UMANS, PYEXT, the mean-field
+schemes and the props of MODUL. The thermomechanical props carry ``rho, c_p`` in front of the
+mechanical ones, ``rho, c_p^A, c_p^M`` for the unified SMA laws.
+
+``solve``, ``sim.umat`` and ``sim.umat_T`` refuse a ``props`` vector shorter than that minimum
+with a ``ValueError`` naming the law, the number of values needed and the number given.
+
 State variable (statev) layout for adapter-served names
 ========================================================
 

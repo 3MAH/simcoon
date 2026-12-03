@@ -303,6 +303,47 @@ the ``Dtau`` keys.
     // 0 Jaumann, 1 Green-Naghdi, 2 XBM/log, 3 log_R, 4 Truesdell, 5 log_F). Default 3 = log_R,
     // the framework's route. The small-strain/in-rate kernels ignore it, since
     // their tangent is already in the solver's frame.
+    m.def("umat_sizes", &umat_sizes, "umat_name"_a, "props"_a = pybind11::none(), "thermomechanical"_a = false,
+          R"pbdoc(
+Minimal number of props and state variables of a law.
+
+Parameters
+----------
+umat_name : str
+    Name of the law (see the UMAT catalogue).
+props : array_like, optional
+    Props of the law. Needed by the laws whose sizes depend on them: the
+    number of branches of PRONK and ZENNK, of terms of OGDEN and SWANH, of
+    fibre families of HOLZA, of surfaces of EPHIN and EPCHG, of variants of
+    SMAMO and SMAMC, and the state variables of the names served by the
+    modular engine (MODUL and the legacy names it serves).
+thermomechanical : bool, default=False
+    Sizes of the thermomechanical face (``sim.umat_T``), whose props carry
+    the thermal values in front: ``rho, c_p``, or ``rho, c_p^A, c_p^M`` for
+    the unified SMA laws.
+
+Returns
+-------
+dict
+    ``{"nprops": int or None, "nstatev": int or None}``. ``None`` marks a size
+    the library cannot tell: it depends on ``props`` that were not given or
+    are too short, or it belongs to the law itself (UMEXT, UMABA, UMANS,
+    PYEXT, the mean-field schemes, the props of MODUL). With props too short
+    to read a count from, ``nprops`` is what reading that count takes.
+
+Raises
+------
+ValueError
+    For a name the library does not serve, or without that face.
+
+Examples
+--------
+>>> import simcoon as sim
+>>> sim.umat_sizes("EPICP", [70000., 0.3, 0., 300., 500., 0.3])
+{'nprops': 6, 'nstatev': 8}
+>>> sim.umat_sizes("SMADI", thermomechanical=True)
+{'nprops': 31, 'nstatev': 17}
+)pbdoc");
     m.def("umat", &launch_umat, "umat_name"_a, "etot"_a, "Detot"_a, "F0"_a, "F1"_a, "sigma"_a, "DR"_a, "props"_a, "statev"_a, "time"_a, "dtime"_a, "Wm"_a, "temp"_a = pybind11::none(), "ndi"_a = 3, "nshr"_a = pybind11::none(), "n_threads"_a = 4, "tangent_mode"_a = simcoon::tangent_default, "corate"_a = pybind11::none(), "work_correction"_a = true, "tangent_output"_a = "box", "start"_a = pybind11::none(), "kinematic_form"_a = pybind11::none(), "DT"_a = pybind11::none(), "condense"_a = "spatial_face", "ncp"_a = "fischer_burmeister", "integrator"_a = "default", simcoon_docs::umat);
     m.def("umat_T", &launch_umat_T, "umat_name"_a, "etot"_a, "Detot"_a, "sigma"_a, "DR"_a, "props"_a, "statev"_a, "time"_a, "dtime"_a, "Wm"_a, "Wt"_a, "T"_a, "DT"_a, "ndi"_a = 3, "nshr"_a = pybind11::none(), "n_threads"_a = 4, "tangent_mode"_a = simcoon::tangent_default, "start"_a = pybind11::none(), "F0"_a = pybind11::none(), "F1"_a = pybind11::none(), "kinematic_form"_a = pybind11::none(), "condense"_a = "spatial_face", "tangent_output"_a = "box", "integrator"_a = "default", "ncp"_a = "fischer_burmeister", simcoon_docs::umat_T);
 

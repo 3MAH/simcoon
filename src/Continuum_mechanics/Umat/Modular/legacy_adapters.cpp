@@ -340,6 +340,10 @@ vec translated_props(const std::string& umat_name, const vec& props, const bool 
 }
 }  // namespace
 
+int legacy_required_nstatev(const std::string& umat_name, const arma::vec& props, const bool& thermomechanical) {
+    return modular_required_nstatev(translated_props(umat_name, props, thermomechanical), thermomechanical);
+}
+
 void umat_legacy_modular(
     const std::string& umat_name,
     const arma::vec& Etot, const arma::vec& DEtot,

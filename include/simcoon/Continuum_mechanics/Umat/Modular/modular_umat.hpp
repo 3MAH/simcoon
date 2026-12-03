@@ -844,4 +844,11 @@ ReturnMappingResult closest_point_return_mapping(
     ReturnStateHooks hooks = {},
     const ReturnMappingControl& control = {});
 
+/**
+ * @brief Number of statev the modular engine claims for a MODUL props stream
+ *        (ModularUMAT::required_nstatev), without running the law.
+ * @param props the MODUL stream, with [rho, c_p] in front when @p thermomechanical
+ */
+int modular_required_nstatev(const arma::vec& props, const bool& thermomechanical);
+
 } // namespace simcoon
