@@ -150,6 +150,36 @@ enum class UmatKernel {
 enum class CondensedForms { none, rate, rate_and_total };
 
 /**
+ * @brief How the sizes of a law follow from its declaration.
+ */
+enum class UmatSizeRule {
+    undeclared,     ///< sizes not known to the library (plugins, PYEXT, mean-field schemes)
+    declared,       ///< the counts of umat_size, with their repeated items
+    epchg,          ///< EPCHG: 8 + 2 (N_iso + N_kin) + the parameters of the criterion props(7)
+    sma_mono,       ///< SMAMO, SMAMC: nprops is the elastic offset; 14 + 6 n + n^2 props follow, n = props(offset + 5)
+    modular_stream  ///< MODUL: the props are the stream of ModularUMAT::configure_from_props
+};
+
+/**
+ * @brief Minimal sizes of the props and statev vectors of a law, in its mechanical layout.
+ *
+ * The thermomechanical props carry @c thermal_props values in front. A law with repeated items
+ * (branches, terms, fibre families) reads their number N at @c props(count_at) and adds
+ * @c props_per_item props and @c statev_per_item statev per item. @c nstatev is the layout of the
+ * dedicated kernels of the name; a face served by the modular engine counts its own
+ * (ModularUMAT::required_nstatev). -1: not declared.
+ */
+struct umat_size {
+    UmatSizeRule rule = UmatSizeRule::undeclared;
+    int nprops = -1;
+    int nstatev = -1;
+    int count_at = -1;
+    int props_per_item = 0;
+    int statev_per_item = 0;
+    int thermal_props = 2;
+};
+
+/**
  * @brief One row of the registry: what each face of the dispatch calls for a name, and what the
  *        name can do.
  *
@@ -166,6 +196,7 @@ struct umat_entry {
     UmatKernel mechanical = UmatKernel::none;
     UmatKernel finite = UmatKernel::none;
     UmatKernel thermomechanical = UmatKernel::none;
+    umat_size sizes = {};
     umat_convention convention = {};
     CondensedForms condensed = CondensedForms::none;
     UmatKernel elastic_stiffness = UmatKernel::none;

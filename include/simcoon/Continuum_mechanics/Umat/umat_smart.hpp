@@ -509,6 +509,40 @@ bool total_formulation_serves(const std::string &umat_name);
 bool material_tangent_serves(const std::string &umat_name);
 
 /**
+ * @brief Minimal sizes of a law on one face, -1 for a size the library cannot tell.
+ */
+struct umat_sizes {
+    int nprops = -1;    ///< minimal number of props
+    int nstatev = -1;   ///< minimal number of statev
+};
+
+/**
+ * @brief Minimal number of props and statev of a law (umat_registry, umat_size), on its mechanical
+ *        or thermomechanical face.
+ * @details A law with repeated items (the branches of PRONK and ZENNK, the terms of OGDEN and
+ *          SWANH, the fibre families of HOLZA, the surfaces of EPHIN, EPCHG, the variants of SMAMO)
+ *          and the names served by the modular engine (their statev, MODUL) need @p props: with
+ *          too few values to count from, @c nprops is what reading the count takes and
+ *          @c nstatev is -1; with none, both are -1. -1 also for the plugins, PYEXT and the
+ *          mean-field schemes, whose sizes are not the library's.
+ * @param umat_name the law
+ * @param props its props (may be empty)
+ * @param thermomechanical the thermomechanical face (props with the thermal values in front)
+ * @throw std::invalid_argument for a name the library, or that face, does not serve
+ */
+umat_sizes umat_sizes_of(const std::string &umat_name, const arma::vec &props, const bool &thermomechanical = false);
+
+/**
+ * @brief Checks the number of props of a run against the law: every entry (solver, sim.umat,
+ *        sim.umat_T) calls it before the first kernel call.
+ * @param umat_name the law of the run
+ * @param props its props, one column per material point
+ * @param thermomechanical a thermomechanical run
+ * @throw std::invalid_argument naming the law, the count needed and the count given
+ */
+void check_props_size(const std::string &umat_name, const arma::mat &props, const bool &thermomechanical);
+
+/**
  * @brief Checks the complementarity option of a run (solver_params::ncp, the @c ncp of
  *        @c sim.umat) against the law it drives: the default (0) passes for every law, another
  *        function only for the kernels whose local Newton reads it (kernel_reads_ncp), under

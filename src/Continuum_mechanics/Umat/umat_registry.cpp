@@ -33,6 +33,21 @@ using K = UmatKernel;
 using C = CondensedForms;
 using T = Tensor2Type;
 using SM = StressMeasure;
+using R = UmatSizeRule;
+
+// props and statev counts of the mechanical layout (statev: the dedicated kernels of the name)
+constexpr umat_size fixed(int nprops, int nstatev = -1) { return {R::declared, nprops, nstatev}; }
+
+// N items counted at props(count_at), each adding props (and statev) to the fixed counts
+constexpr umat_size counted(int nprops, int nstatev, int count_at, int props_per_item, int statev_per_item = 0)
+{
+    return {R::declared, nprops, nstatev, count_at, props_per_item, statev_per_item};
+}
+
+// unified SMA laws: the thermomechanical props carry rho, c_p^A, c_p^M in front
+constexpr umat_size sma(int nprops, int nstatev) { return {R::declared, nprops, nstatev, -1, 0, 0, 3}; }
+
+constexpr umat_size special(UmatSizeRule rule, int nprops = -1) { return {rule, nprops}; }
 
 // a log-strain box with its tensorial statev declared (empty: no tensorial state)
 umat_convention box(std::vector<StatevTensor> statev_tensors = {})
@@ -65,83 +80,83 @@ umat_convention host_box()
 const std::map<std::string, umat_entry> &umat_registry()
 {
     static const std::map<std::string, umat_entry> registry = {
-        // name            mechanical            finite                thermomechanical       finite convention                     condensed          L_eff
+        // name            mechanical            finite                thermomechanical, sizes  finite convention                     condensed          L_eff
         // --- external plugins: the small-strain route, and the finite route as log-strain boxes in the
         //     material frame (UMEXT in the simcoon convention, as PYEXT; the host plugins in their own:
         //     Cauchy, a Jaumann (Abaqus) or Green-Naghdi (Ansys) tangent converted by the dispatch) ---
-        {"UMEXT",       {K::plugin_ext,        K::plugin_ext,         K::none,                 box_undeclared()}},
-        {"UMABA",       {K::plugin_abaqus,     K::plugin_abaqus,      K::none,                 host_box()}},
-        {"UMANS",       {K::plugin_ansys,      K::plugin_ansys,       K::none,                 host_box()}},
+        {"UMEXT",       {K::plugin_ext,        K::plugin_ext,         K::none, {},                 box_undeclared()}},
+        {"UMABA",       {K::plugin_abaqus,     K::plugin_abaqus,      K::none, {},                 host_box()}},
+        {"UMANS",       {K::plugin_ansys,      K::plugin_ansys,       K::none, {},                 host_box()}},
         // --- linear elasticity: the modular adapter on the mechanical faces, dedicated thermomechanical kernels ---
-        {"ELISO",       {K::legacy_modular,    K::legacy_modular,     K::elasticity_iso,       box(),                              C::rate_and_total, K::elasticity_iso}},
-        {"ELIST",       {K::legacy_modular,    K::legacy_modular,     K::elasticity_trans_iso, box(),                              C::rate_and_total, K::elasticity_trans_iso}},
-        {"ELORT",       {K::legacy_modular,    K::legacy_modular,     K::elasticity_ortho,     box(),                              C::rate_and_total, K::elasticity_ortho}},
+        {"ELISO",       {K::legacy_modular,    K::legacy_modular,     K::elasticity_iso, fixed(3, 1),       box(),                              C::rate_and_total, K::elasticity_iso}},
+        {"ELIST",       {K::legacy_modular,    K::legacy_modular,     K::elasticity_trans_iso, fixed(8, 1), box(),                              C::rate_and_total, K::elasticity_trans_iso}},
+        {"ELORT",       {K::legacy_modular,    K::legacy_modular,     K::elasticity_ortho, fixed(12, 1),     box(),                              C::rate_and_total, K::elasticity_ortho}},
         // --- plasticity: the modular adapter; the dedicated kernels under _closed ---
-        {"EPICP",       {K::legacy_modular,    K::legacy_modular,     K::legacy_modular,       box({{2, T::strain}}),              C::rate_and_total}},   // [T_init, p, EP]
-        {"EPICP_closed",{K::plasticity_iso,    K::plasticity_iso,     K::plasticity_iso,       box({{2, T::strain}})}},
-        {"EPKCP",       {K::legacy_modular,    K::legacy_modular,     K::legacy_modular,       box_undeclared(),                   C::rate_and_total}},
-        {"EPKCP_closed",{K::none,              K::none,               K::plasticity_kin_iso}},
-        {"EPCHA",       {K::legacy_modular,    K::legacy_modular,     K::none,                 box({{2, T::strain},                // EP
+        {"EPICP",       {K::legacy_modular,    K::legacy_modular,     K::legacy_modular, fixed(6),       box({{2, T::strain}}),              C::rate_and_total}},   // [T_init, p, EP]
+        {"EPICP_closed",{K::plasticity_iso,    K::plasticity_iso,     K::plasticity_iso, fixed(6, 8),       box({{2, T::strain}})}},
+        {"EPKCP",       {K::legacy_modular,    K::legacy_modular,     K::legacy_modular, fixed(7),       box_undeclared(),                   C::rate_and_total}},
+        {"EPKCP_closed",{K::none,              K::none,               K::plasticity_kin_iso, fixed(7, 14)}},
+        {"EPCHA",       {K::legacy_modular,    K::legacy_modular,     K::none, fixed(10),                 box({{2, T::strain},                // EP
                                                                                                    {8, T::strain},                // a_1 (no stored back stress)
                                                                                                    {14, T::strain}}),             // a_2
                                                                                                                                   C::rate_and_total}},
-        {"EPCHA_closed",{K::plasticity_chaboche, K::plasticity_chaboche, K::none,              box({{2, T::strain},                // EP
+        {"EPCHA_closed",{K::plasticity_chaboche, K::plasticity_chaboche, K::none, fixed(10, 33),              box({{2, T::strain},                // EP
                                                                                                    {8, T::strain},                // a_1
                                                                                                    {14, T::strain},               // a_2
                                                                                                    {20, T::stress},               // X_1
                                                                                                    {26, T::stress}})}},           // X_2
-        {"EPJCK",       {K::legacy_modular,    K::legacy_modular,     K::johnson_cook,         box({{2, T::strain}}),              C::rate_and_total}},   // [T_init, p, EP, pdot]; thermomechanical face: the dedicated kernel
-        {"EPJCK_closed",{K::johnson_cook,      K::johnson_cook,       K::johnson_cook,         box({{2, T::strain}}),              C::rate_and_total}},
-        {"EPHIL",       {K::legacy_modular,    K::legacy_modular,     K::none,                 box_undeclared(),                   C::rate_and_total}},
-        {"EPTRI",       {K::legacy_modular,    K::legacy_modular,     K::none,                 box_undeclared()}},
-        {"EPHAC",       {K::legacy_modular,    K::legacy_modular,     K::none,                 box_undeclared()}},
-        {"EPANI",       {K::legacy_modular,    K::legacy_modular,     K::none,                 box_undeclared()}},
-        {"EPDFA",       {K::legacy_modular,    K::legacy_modular,     K::none,                 box_undeclared()}},
-        {"EPCHG",       {K::legacy_modular,    K::legacy_modular,     K::none,                 box_undeclared()}},
-        {"EPHIN",       {K::legacy_modular,    K::legacy_modular,     K::none,                 box_undeclared()}},
+        {"EPJCK",       {K::legacy_modular,    K::legacy_modular,     K::johnson_cook, fixed(11, 9),         box({{2, T::strain}}),              C::rate_and_total}},   // [T_init, p, EP, pdot]; thermomechanical face: the dedicated kernel
+        {"EPJCK_closed",{K::johnson_cook,      K::johnson_cook,       K::johnson_cook, fixed(11, 9),         box({{2, T::strain}}),              C::rate_and_total}},
+        {"EPHIL",       {K::legacy_modular,    K::legacy_modular,     K::none, fixed(12),                 box_undeclared(),                   C::rate_and_total}},
+        {"EPTRI",       {K::legacy_modular,    K::legacy_modular,     K::none, fixed(12),                 box_undeclared()}},
+        {"EPHAC",       {K::legacy_modular,    K::legacy_modular,     K::none, fixed(17),                 box_undeclared()}},
+        {"EPANI",       {K::legacy_modular,    K::legacy_modular,     K::none, fixed(20),                 box_undeclared()}},
+        {"EPDFA",       {K::legacy_modular,    K::legacy_modular,     K::none, fixed(18),                 box_undeclared()}},
+        {"EPCHG",       {K::legacy_modular,    K::legacy_modular,     K::none, special(R::epchg),                 box_undeclared()}},
+        {"EPHIN",       {K::legacy_modular,    K::legacy_modular,     K::none, counted(4, -1, 3, 9),                 box_undeclared()}},
         // --- shape memory alloys and damage: small-strain route ---
-        {"SMADI",       {K::sma_unified,       K::none,               K::sma_unified,          {},                                 C::rate}},
-        {"SMADC",       {K::sma_unified,       K::none,               K::sma_unified}},
-        {"SMAAI",       {K::sma_unified,       K::none,               K::sma_unified}},
-        {"SMAAC",       {K::sma_unified,       K::none,               K::sma_unified}},
-        {"SMRDI",       {K::sma_unified_R,     K::none,               K::sma_unified_R}},
-        {"SMRDC",       {K::sma_unified_R,     K::none,               K::sma_unified_R}},
-        {"SMRAI",       {K::sma_unified_R,     K::none,               K::sma_unified_R}},
-        {"SMRAC",       {K::sma_unified_R,     K::none,               K::sma_unified_R}},
-        {"SMAMO",       {K::sma_mono,          K::none,               K::none}},
-        {"SMAMC",       {K::sma_mono,          K::none,               K::none}},
-        {"LLDM0",       {K::damage_LLD0,       K::none,               K::none}},
+        {"SMADI",       {K::sma_unified,       K::none,               K::sma_unified, sma(28, 17),          {},                                 C::rate}},
+        {"SMADC",       {K::sma_unified,       K::none,               K::sma_unified, sma(30, 17)}},
+        {"SMAAI",       {K::sma_unified,       K::none,               K::sma_unified, sma(35, 17)}},
+        {"SMAAC",       {K::sma_unified,       K::none,               K::sma_unified, sma(37, 17)}},
+        {"SMRDI",       {K::sma_unified_R,     K::none,               K::sma_unified_R, sma(35, 30)}},
+        {"SMRDC",       {K::sma_unified_R,     K::none,               K::sma_unified_R, sma(37, 30)}},
+        {"SMRAI",       {K::sma_unified_R,     K::none,               K::sma_unified_R, sma(42, 30)}},
+        {"SMRAC",       {K::sma_unified_R,     K::none,               K::sma_unified_R, sma(44, 30)}},
+        {"SMAMO",       {K::sma_mono,          K::none,               K::none, special(R::sma_mono, 2)}},
+        {"SMAMC",       {K::sma_mono,          K::none,               K::none, special(R::sma_mono, 3)}},
+        {"LLDM0",       {K::damage_LLD0,       K::none,               K::none, fixed(18, 10)}},
         // --- viscoelasticity ---
-        {"ZENER",       {K::legacy_modular,    K::legacy_modular,     K::legacy_modular,       box_undeclared(),                   C::rate}},   // one Maxwell branch by parameter map
-        {"ZENER_closed",{K::zener,             K::none,               K::zener}},
-        {"ZENNK",       {K::zener_N,           K::none,               K::zener_N,              {},                                 C::rate}},
-        {"PRONK",       {K::legacy_modular,    K::legacy_modular,     K::legacy_modular,       box_undeclared(),                   C::rate}},   // one block per branch: no declared layout
-        {"PRONK_closed",{K::prony_N,           K::none,               K::prony_N}},
+        {"ZENER",       {K::legacy_modular,    K::legacy_modular,     K::legacy_modular, fixed(7),       box_undeclared(),                   C::rate}},   // one Maxwell branch by parameter map
+        {"ZENER_closed",{K::zener,             K::none,               K::zener, fixed(7, 8)}},
+        {"ZENNK",       {K::zener_N,           K::none,               K::zener_N, counted(4, 7, 3, 4, 7),              {},                                 C::rate}},
+        {"PRONK",       {K::legacy_modular,    K::legacy_modular,     K::legacy_modular, counted(4, -1, 3, 4),       box_undeclared(),                   C::rate}},   // one block per branch: no declared layout
+        {"PRONK_closed",{K::prony_N,           K::none,               K::prony_N, counted(4, 7, 3, 4, 7)}},
         // --- finite-strain kernels ---
-        {"HYPOO",       {K::none,              K::hypoelasticity_ortho, K::none,               box()}},   // the rate counterpart of ELORT, tau_{n+1} = tau_n + L : DEel
-        {"SNTVE",       {K::none,              K::saint_venant,       K::none,                 on_F(),                             C::rate_and_total}},
+        {"HYPOO",       {K::none,              K::hypoelasticity_ortho, K::none, fixed(12, 1),               box()}},   // the rate counterpart of ELORT, tau_{n+1} = tau_n + L : DEel
+        {"SNTVE",       {K::none,              K::saint_venant,       K::none, fixed(3, 1),                 on_F(),                             C::rate_and_total}},
         // --- hyperelasticity in the isochoric invariants: the modular HYPER_INVARIANTS block (corate 3 and the
         //     total formulation only, as MODUL); the kernels built on F keep NEOHC_closed and NEOHI_closed ---
-        {"NEOHI",       {K::none,              K::legacy_modular,     K::none,                 box(),                              C::rate_and_total}},   // [T_init]; NEOHC potential, quadratic U(J)
-        {"NEOHI_closed",{K::none,              K::neo_hookean_incomp, K::none,                 on_F(),                             C::rate_and_total}},
-        {"NEOHC",       {K::none,              K::legacy_modular,     K::none,                 box(),                              C::rate_and_total}},   // [T_init]
-        {"NEOHC_closed",{K::none,              K::hyper_invariants,   K::none,                 on_F(),                             C::rate_and_total}},
-        {"MOORI",       {K::none,              K::legacy_modular,     K::none,                 box(),                              C::rate_and_total}},
-        {"YEOHH",       {K::none,              K::legacy_modular,     K::none,                 box(),                              C::rate_and_total}},
-        {"ISHAH",       {K::none,              K::legacy_modular,     K::none,                 box()}},
-        {"GETHH",       {K::none,              K::legacy_modular,     K::none,                 box()}},
-        {"SWANH",       {K::none,              K::legacy_modular,     K::none,                 box()}},
-        {"HOLZA",       {K::none,              K::legacy_modular,     K::none,                 box()}},   // fibre directions in the material frame
-        {"OGDEN",       {K::none,              K::hyper_pstretch,     K::none,                 on_F()}},
+        {"NEOHI",       {K::none,              K::legacy_modular,     K::none, fixed(3),                 box(),                              C::rate_and_total}},   // [T_init]; NEOHC potential, quadratic U(J)
+        {"NEOHI_closed",{K::none,              K::neo_hookean_incomp, K::none, fixed(3, 1),                 on_F(),                             C::rate_and_total}},
+        {"NEOHC",       {K::none,              K::legacy_modular,     K::none, fixed(2),                 box(),                              C::rate_and_total}},   // [T_init]
+        {"NEOHC_closed",{K::none,              K::hyper_invariants,   K::none, fixed(2, 1),                 on_F(),                             C::rate_and_total}},
+        {"MOORI",       {K::none,              K::legacy_modular,     K::none, fixed(3),                 box(),                              C::rate_and_total}},
+        {"YEOHH",       {K::none,              K::legacy_modular,     K::none, fixed(4),                 box(),                              C::rate_and_total}},
+        {"ISHAH",       {K::none,              K::legacy_modular,     K::none, fixed(4),                 box()}},
+        {"GETHH",       {K::none,              K::legacy_modular,     K::none, fixed(3),                 box()}},
+        {"SWANH",       {K::none,              K::legacy_modular,     K::none, counted(2, -1, 0, 4),                 box()}},
+        {"HOLZA",       {K::none,              K::legacy_modular,     K::none, counted(6, -1, 4, 3),                 box()}},   // fibre directions in the material frame
+        {"OGDEN",       {K::none,              K::hyper_pstretch,     K::none, counted(2, 1, 0, 2),                 on_F()}},
         // --- the modular engine: a Hencky hyperelastic composition under finite strain (corate 3 or the total form) ---
-        {"MODUL",       {K::modular,           K::modular,            K::modular,              box_undeclared(),                   C::rate_and_total}},
+        {"MODUL",       {K::modular,           K::modular,            K::modular, special(R::modular_stream),              box_undeclared(),                   C::rate_and_total}},
         // --- a Python law through the registered callback: fed the log strain, returns tau ---
-        {"PYEXT",       {K::python_callback,   K::python_callback,    K::none,                 box_undeclared()}},
+        {"PYEXT",       {K::python_callback,   K::python_callback,    K::none, {},                 box_undeclared()}},
         // --- mean-field schemes over sub-phases ---
-        {"MIHEN",       {K::mean_field_homogeneous,     K::none,      K::none,                 {},                                 C::none,           K::mean_field_homogeneous}},
-        {"MIMTN",       {K::mean_field_mori_tanaka,     K::none,      K::none,                 {},                                 C::none,           K::mean_field_mori_tanaka}},
-        {"MISCN",       {K::mean_field_self_consistent, K::none,      K::none,                 {},                                 C::none,           K::mean_field_self_consistent}},
-        {"MIPLN",       {K::mean_field_periodic_layer,  K::none,      K::none,                 {},                                 C::none,           K::mean_field_periodic_layer}},
+        {"MIHEN",       {K::mean_field_homogeneous,     K::none,      K::none, {},                 {},                                 C::none,           K::mean_field_homogeneous}},
+        {"MIMTN",       {K::mean_field_mori_tanaka,     K::none,      K::none, {},                 {},                                 C::none,           K::mean_field_mori_tanaka}},
+        {"MISCN",       {K::mean_field_self_consistent, K::none,      K::none, {},                 {},                                 C::none,           K::mean_field_self_consistent}},
+        {"MIPLN",       {K::mean_field_periodic_layer,  K::none,      K::none, {},                 {},                                 C::none,           K::mean_field_periodic_layer}},
     };
     return registry;
 }

@@ -74,6 +74,10 @@ bool has_legacy_adapter(const std::string& umat_name);
 /// corate 3 (log_R) and the total formulation only, as MODUL.
 bool adapter_is_hyperelastic(const std::string& umat_name);
 
+/// Number of statev the modular engine claims for the legacy @p props of an adapter-served name
+/// (with [rho, c_p] in front when @p thermomechanical), without running the law.
+int legacy_required_nstatev(const std::string& umat_name, const arma::vec& props, const bool& thermomechanical);
+
 /**
  * @brief UMAT-shaped entry for adapter-served legacy names: translate the
  * props for @p umat_name, then run umat_modular. All other arguments are

@@ -985,6 +985,12 @@ void umat_modular(
     }
 }
 
+int modular_required_nstatev(const arma::vec& props, const bool& thermomechanical) {
+    ModularUMAT mumat;
+    mumat.configure_from_props(props, thermomechanical ? 2 : 0);
+    return mumat.required_nstatev();
+}
+
 // ========== Thermomechanical face ==========
 
 namespace {
