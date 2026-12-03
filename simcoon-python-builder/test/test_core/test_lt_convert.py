@@ -19,11 +19,13 @@ import simcoon as sim
 
 # Every key of the converter map (objective_rates.cpp). Split by what they consume so
 # the tests can drive each with a physically sensible input.
+# Each key is the name of the simcoon function it calls: Dtau keys are on the Kirchhoff
+# measure (no J), Dsigma keys on the Cauchy measure (1/J).
 BOX_TO_MATERIAL = [          # consume the box tangent d(tau_hat)/d(De) -> material dS/dE
-    "Dsigma_LieDD_2_DSDE",
-    "DsigmaDe_2_DSDE",
-    "DsigmaDe_JaumannDD_2_DSDE",
-    "DsigmaDe_GreenNaghdiDD_2_DSDE",
+    "Dtau_LieDD_2_DSDE",
+    "DtauDe_2_DSDE",
+    "DtauDe_JaumannDD_2_DSDE",
+    "DtauDe_GreenNaghdiDD_2_DSDE",
 ]
 MATERIAL_TO_SPATIAL = [      # consume dS/dE -> a spatial tangent
     "DSDE_2_Dsigma_GreenNaghdiDD",
@@ -31,12 +33,26 @@ MATERIAL_TO_SPATIAL = [      # consume dS/dE -> a spatial tangent
     "DSDE_2_Dsigma_LieDD",
     "DSDE_2_Dsigma_logarithmicDD",
 ]
+MATERIAL_TO_KIRCHHOFF = [    # consume dS/dE -> a Kirchhoff spatial tangent
+    "DSDE_2_Dtau_LieDD",
+    "DSDE_2_Dtau_JaumannDD",
+    "DSDE_2_Dtau_GreenNaghdiDD",
+    "DSDE_2_Dtau_logarithmicDD",
+]
 SPATIAL_TO_SPATIAL = [       # cross maps between spatial rates
     "Dsigma_LieDD_Dsigma_JaumannDD",
     "Dsigma_LieDD_Dsigma_GreenNaghdiDD",
     "Dsigma_LieDD_Dsigma_logarithmicDD",
 ]
-ALL_KEYS = BOX_TO_MATERIAL + MATERIAL_TO_SPATIAL + SPATIAL_TO_SPATIAL
+ALL_KEYS = (BOX_TO_MATERIAL + MATERIAL_TO_SPATIAL + MATERIAL_TO_KIRCHHOFF
+            + SPATIAL_TO_SPATIAL)
+# former names of the Kirchhoff keys, kept as deprecated aliases
+RENAMED_KEYS = {
+    "Dsigma_LieDD_2_DSDE": "Dtau_LieDD_2_DSDE",
+    "DsigmaDe_2_DSDE": "DtauDe_2_DSDE",
+    "DsigmaDe_JaumannDD_2_DSDE": "DtauDe_JaumannDD_2_DSDE",
+    "DsigmaDe_GreenNaghdiDD_2_DSDE": "DtauDe_GreenNaghdiDD_2_DSDE",
+}
 
 
 def _batch(n, seed=12345):
@@ -91,26 +107,44 @@ def test_batched_equals_pointwise(key):
             err_msg=f"{key}: batch slice {k} differs from the single-point call")
 
 
-def test_lie_round_trip_carries_exactly_one_factor_of_J():
-    """`DSDE_2_Dsigma_LieDD` then `Dsigma_LieDD_2_DSDE` returns Lt / J, not Lt.
+@pytest.mark.parametrize("forward, inverse", [
+    ("DSDE_2_Dtau_LieDD", "Dtau_LieDD_2_DSDE"),
+    ("DSDE_2_Dtau_JaumannDD", "DtauDe_JaumannDD_2_DSDE"),
+    ("DSDE_2_Dtau_GreenNaghdiDD", "DtauDe_GreenNaghdiDD_2_DSDE"),
+])
+def test_kirchhoff_round_trip_is_exact(forward, inverse):
+    """A Kirchhoff key and its inverse of the same rate return the tangent itself."""
+    Lt, F, stress = _batch(16, seed=7)
+    there = np.asfortranarray(sim.Lt_convert(Lt, F, stress, forward))
+    back = np.asarray(sim.Lt_convert(there, F, stress, inverse))
+    np.testing.assert_allclose(back, Lt, rtol=1e-9, atol=1e-9 * np.abs(Lt).max())
 
-    That is deliberate and is the convention split documented at the top of
-    Lt_convert: the INVERSE keys consume the no-J Kirchhoff box, while the FORWARD
-    keys produce the Cauchy (1/J) spatial tangent. Composing one of each therefore
-    leaves exactly one 1/J behind. Pinning it here means a future change that
-    "tidies up" the J placement on either side cannot pass unnoticed -- which
-    matters because fedoo chains exactly these two keys in its UL path.
+
+def test_cauchy_lie_tangent_is_the_kirchhoff_one_over_J():
+    """The two measures differ by J: mixing them leaves exactly one 1/J behind.
+
+    fedoo chains a Kirchhoff inverse key and `DSDE_2_Dsigma_LieDD` in its UL path:
+    a change of the J placement on either side must not pass unnoticed.
     """
     Lt, F, stress = _batch(16, seed=7)
-    there = sim.Lt_convert(Lt, F, stress, "DSDE_2_Dsigma_LieDD")
-    back = np.asarray(sim.Lt_convert(np.asfortranarray(there), F, stress,
-                                     "Dsigma_LieDD_2_DSDE"))
-    for k in range(Lt.shape[2]):
-        J = np.linalg.det(F[:, :, k])
-        np.testing.assert_allclose(
-            back[:, :, k], Lt[:, :, k] / J, rtol=1e-9,
-            atol=1e-9 * np.abs(Lt[:, :, k]).max(),
-            err_msg=f"round trip is not exactly Lt/J at slice {k} (det F = {J:.4f})")
+    cauchy = np.asarray(sim.Lt_convert(Lt, F, stress, "DSDE_2_Dsigma_LieDD"))
+    kirchhoff = np.asarray(sim.Lt_convert(Lt, F, stress, "DSDE_2_Dtau_LieDD"))
+    J = np.linalg.det(F.transpose(2, 0, 1))
+    np.testing.assert_allclose(cauchy, kirchhoff / J, rtol=1e-12,
+                               atol=1e-12 * np.abs(kirchhoff).max())
+    back = np.asarray(sim.Lt_convert(np.asfortranarray(cauchy), F, stress,
+                                     "Dtau_LieDD_2_DSDE"))
+    np.testing.assert_allclose(back, Lt / J, rtol=1e-9, atol=1e-9 * np.abs(Lt).max())
+
+
+@pytest.mark.parametrize("former, current", RENAMED_KEYS.items())
+def test_former_key_names_warn_and_stay_kirchhoff(former, current):
+    """The `Dsigma*_2_DSDE` names never applied the Cauchy scaling: same result."""
+    Lt, F, stress = _batch(8, seed=11)
+    expected = np.asarray(sim.Lt_convert(Lt, F, stress, current))
+    with pytest.warns(DeprecationWarning, match=current):
+        actual = np.asarray(sim.Lt_convert(Lt, F, stress, former))
+    np.testing.assert_array_equal(actual, expected)
 
 
 @pytest.mark.parametrize("key", ALL_KEYS)

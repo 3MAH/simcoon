@@ -186,7 +186,57 @@ PYBIND11_MODULE(_core, m)
     m.def("A_F", &A_F, "F"_a, "copy"_a = true, "Log-strain concentration tensor A^F (convected / log_F), 6x6 Voigt (De = A^F:D)");
     m.def("Delta_log_strain", &Delta_log_strain, "D"_a, "Omega"_a, "DTime"_a, "copy"_a = true, "This function computes the gradient of displacement (Eulerian) from the deformation gradient tensor");
     m.def("objective_rate", &objective_rate, "corate_name"_a, "F0"_a, "F1"_a, "dtime"_a, "return_de"_a = false, "n_threads"_a = 4, "Rate of deformation D, frame increment DR and spin Omega of the named objective rate between F0 and F1 (DR is the increment DF of the transformation gradient and Omega the velocity gradient under truesdell and logarithmic_F). With return_de=True the strain increment of that rate comes first: it is the increment the solver integrates, and it accumulates to ln V under the logarithmic rates and to the Almansi strain under truesdell once the stored strain is transported with DR (rotation; lower-convected under truesdell; symmetrised similarity under logarithmic_F).");
-    m.def("Lt_convert", &Lt_convert, "Lt"_a, "F"_a, "stress"_a, "converter_key"_a, "n_threads"_a = 4);
+    m.def("Lt_convert", &Lt_convert, "Lt"_a, "F"_a, "stress"_a, "converter_key"_a, "n_threads"_a = 4,
+        R"pbdoc(
+Convert a tangent modulus between its box, material and spatial forms.
+
+Each key is the name of the simcoon function it calls. ``Dtau`` keys work on
+the Kirchhoff measure (no :math:`J` factor), ``Dsigma`` keys on the Cauchy
+measure (:math:`1/J`).
+
+Parameters
+----------
+Lt : numpy.ndarray
+    Tangent to convert, shape (6, 6) or (6, 6, N).
+F : numpy.ndarray
+    Transformation gradient, shape (3, 3) or (3, 3, N).
+stress : numpy.ndarray
+    Cauchy stress in Voigt notation, shape (6,) or (6, N), for every key (the
+    Kirchhoff keys use :math:`\tau = J\sigma` internally). Ignored by the
+    ``LieDD`` keys.
+converter_key : str
+    Kirchhoff tangent to :math:`dS/dE`: ``Dtau_LieDD_2_DSDE`` (Lie tangent),
+    ``DtauDe_2_DSDE`` (logarithmic box, the tangent ``umat`` returns),
+    ``DtauDe_JaumannDD_2_DSDE``, ``DtauDe_GreenNaghdiDD_2_DSDE``,
+    ``DTDH_2_DSDE`` (total formulation).
+
+    :math:`dS/dE` to a Kirchhoff spatial tangent, the reverse direction:
+    ``DSDE_2_Dtau_LieDD``, ``DSDE_2_Dtau_JaumannDD``,
+    ``DSDE_2_Dtau_GreenNaghdiDD``, ``DSDE_2_Dtau_logarithmicDD``.
+
+    :math:`dS/dE` to a Cauchy spatial tangent: ``DSDE_2_Dsigma_LieDD``,
+    ``DSDE_2_Dsigma_JaumannDD``, ``DSDE_2_Dsigma_GreenNaghdiDD``,
+    ``DSDE_2_Dsigma_logarithmicDD``.
+
+    Change of objective rate of a Cauchy Lie tangent:
+    ``Dsigma_LieDD_Dsigma_JaumannDD``, ``Dsigma_LieDD_Dsigma_GreenNaghdiDD``,
+    ``Dsigma_LieDD_Dsigma_logarithmicDD``.
+n_threads : int, default=4
+    Number of threads of the batch form.
+
+Returns
+-------
+numpy.ndarray
+    Converted tangent, same shape as ``Lt``.
+
+Notes
+-----
+``Dsigma_LieDD_2_DSDE``, ``DsigmaDe_2_DSDE``, ``DsigmaDe_JaumannDD_2_DSDE`` and
+``DsigmaDe_GreenNaghdiDD_2_DSDE`` are the former names of the four Kirchhoff
+keys. They are deprecated and still convert a Kirchhoff tangent: chaining
+``DSDE_2_Dsigma_LieDD`` and ``Dsigma_LieDD_2_DSDE`` returns ``Lt / J``, whereas
+``DSDE_2_Dtau_LieDD`` and ``Dtau_LieDD_2_DSDE`` return ``Lt``.
+)pbdoc");
 
     // register the hyperelastic library
     m.def("isochoric_invariants", &isochoric_invariants, "input"_a, "J"_a = 0., "copy"_a = true, simcoon_docs::isochoric_invariants);

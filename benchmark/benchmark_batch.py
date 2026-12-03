@@ -10,7 +10,7 @@ iteration on all its integration points: ``sim.umat``/``sim.umat_T`` on
 - ``fedooUL_<law>`` — updated Lagrangian, one global iteration:
   ``objective_rate("log_R")``, ``Rotation.from_matrix`` + ``apply_strain``/
   ``apply_stress``, ``umat`` with ``corate=3`` and the box tangent, then the two
-  ``Lt_convert`` (``DsigmaDe_2_DSDE``, ``DSDE_2_Dsigma_LieDD``);
+  ``Lt_convert`` (``DtauDe_2_DSDE``, ``DSDE_2_Dsigma_LieDD``);
 - ``fedooUL2_<law>`` — the same iteration with ``rotate_voigt`` instead of
   ``Rotation``, ``umat`` called with positional arguments and ``n_threads``
   passed to every call (fedoo once it uses ``rotate_voigt``).
@@ -154,7 +154,7 @@ def fedoo_ul_case(name, N, n_threads):
                                      temp=np.array([290.0]), ndi=3, n_threads=n_threads,
                                      tangent_mode=2, corate=3, work_correction=True,
                                      tangent_output="box", start=False)
-        dsde = sim.Lt_convert(Lt, F1, sig, "DsigmaDe_2_DSDE")
+        dsde = sim.Lt_convert(Lt, F1, sig, "DtauDe_2_DSDE")
         return sim.Lt_convert(dsde, F1, sig, "DSDE_2_Dsigma_LieDD")
     return call
 
@@ -188,7 +188,7 @@ def fedoo_ul2_case(name, N, n_threads):
         # tangent_output, start
         sig, _sv, _wm, Lt = sim.umat(name, e, de, F0, F1, s, DR, props, statev, 1.0, 0.01, Wm,
                                      temp, 3, None, n_threads, 2, 3, True, "box", False)
-        dsde = sim.Lt_convert(Lt, F1, sig, "DsigmaDe_2_DSDE", **lt_kw)
+        dsde = sim.Lt_convert(Lt, F1, sig, "DtauDe_2_DSDE", **lt_kw)
         return sim.Lt_convert(dsde, F1, sig, "DSDE_2_Dsigma_LieDD", **lt_kw)
     return call
 

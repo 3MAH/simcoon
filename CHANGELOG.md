@@ -39,6 +39,17 @@ Removals and renames scheduled for the next major version (breaking, kept in 2.x
 
 ### Changed
 
+- **`Lt_convert` keys are named after the relation they apply.** The four keys
+  that turn a UMAT tangent into `dS/dE` always applied the Kirchhoff relations
+  (no `J` factor) under Cauchy names. They are now `Dtau_LieDD_2_DSDE`,
+  `DtauDe_2_DSDE`, `DtauDe_JaumannDD_2_DSDE` and `DtauDe_GreenNaghdiDD_2_DSDE`;
+  the former names (`Dsigma_LieDD_2_DSDE`, `DsigmaDe_2_DSDE`,
+  `DsigmaDe_JaumannDD_2_DSDE`, `DsigmaDe_GreenNaghdiDD_2_DSDE`) give the same
+  result and emit a `DeprecationWarning`. The reverse Kirchhoff keys
+  `DSDE_2_Dtau_LieDD`, `DSDE_2_Dtau_JaumannDD`, `DSDE_2_Dtau_GreenNaghdiDD` and
+  `DSDE_2_Dtau_logarithmicDD` are added, so that a round trip returns the
+  tangent (with `DSDE_2_Dsigma_LieDD` it returned `Lt / J`). `Lt_convert` has a
+  docstring listing every key and the measure it works on.
 - **Heat of a thermomechanical increment on the logarithmic mean temperature.** The
   thermomechanical laws return `r = Dgamma - T_lm (eta_{n+1} - eta_n)` with
   `T_lm = (T_{n+1} - T_n) / ln(T_{n+1}/T_n)` (`log_mean_temperature`), where they used the end
