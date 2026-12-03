@@ -320,7 +320,7 @@ void umat_plasticity_johnson_cook_CCP_T(const vec &Etot, const vec &DEtot, vec &
     const double deta_dT = c_0/T1 + sum(dSdT%alpha) - d2thermal_dT2_end*stored_hardening(p) + deta_ir_dp*P_theta[0];
 
     // heat of the increment and its derivatives (heat_source_increment)
-    heat_source_increment(Dgamma_loc, dDgamma_dE, dDgamma_dT, Deta, deta_dE, deta_dT, T1, r, drdE, drdT);
+    heat_source_increment(Dgamma_loc, dDgamma_dE, dDgamma_dT, Deta, deta_dE, deta_dT, T, T1, r, drdE, drdT);
 
     //Computation of the mechanical and thermal work quantities
     Wm += 0.5*sum((sigma_start+sigma)%DEtot);
@@ -328,9 +328,10 @@ void umat_plasticity_johnson_cook_CCP_T(const vec &Etot, const vec &DEtot, vec &
     Wm_ir += -0.5*(A_p_start + A_p)*Dp;
     Wm_d += Dgamma_loc;
 
-    Wt += (T+DT)*Deta;
-    Wt_r += (T+DT)*Deta_r;
-    Wt_ir += (T+DT)*Deta_ir;
+    const double T_lm = log_mean_temperature(T, T + DT);
+    Wt += T_lm*Deta;
+    Wt_r += T_lm*Deta_r;
+    Wt_ir += T_lm*Deta_ir;
 
     //statev evolving variables
     statev(0) = T_init;

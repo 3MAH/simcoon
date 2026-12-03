@@ -113,7 +113,7 @@ void umat_elasticity_ortho_T(const vec &Etot, const vec &DEtot, vec &sigma, doub
     
     // heat of the increment (no dissipation) and its derivatives (heat_source_increment)
     const double T1 = T + DT;
-    heat_source_increment(0., zeros(6), 0., Deta, dSdE.t()*alpha, c_0/T1 + sum(dSdT%alpha), T1, r, drdE, drdT);
+    heat_source_increment(0., zeros(6), 0., Deta, dSdE.t()*alpha, c_0/T1 + sum(dSdT%alpha), T, T1, r, drdE, drdT);
     
     double Dgamma_loc = 0.;
     
@@ -123,9 +123,10 @@ void umat_elasticity_ortho_T(const vec &Etot, const vec &DEtot, vec &sigma, doub
     Wm_ir += 0.;
     Wm_d += Dgamma_loc;
     
-    Wt += (T+DT)*Deta;
-    Wt_r += (T+DT)*Deta_r;
-    Wt_ir += (T+DT)*Deta_ir;
+    const double T_lm = log_mean_temperature(T, T + DT);
+    Wt += T_lm*Deta;
+    Wt_r += T_lm*Deta_r;
+    Wt_ir += T_lm*Deta_ir;
     
     statev(0) = T_init;
 }

@@ -185,17 +185,21 @@ included,
 
 .. math::
 
-   r = \Delta\gamma_{loc} - T_{n+1} \left( \eta_{n+1} - \eta_n \right),
+   r = \Delta\gamma_{loc} - \bar{T} \left( \eta_{n+1} - \eta_n \right), \qquad
+   \bar{T} = \frac{T_{n+1} - T_n}{\ln(T_{n+1}/T_n)},
 
-with :math:`\Delta\gamma_{loc}` the dissipation added to :math:`W_m^d` and
+with :math:`\Delta\gamma_{loc}` the dissipation added to :math:`W_m^d`,
+:math:`\bar{T}` the logarithmic mean temperature of the increment and
 :math:`\eta = \rho c_p \ln(T/T_{init}) + \boldsymbol{\alpha} : \boldsymbol{\sigma} + \ldots`
-the entropy of the law. It is the time increment times the heat source, and is
+the entropy of the law. With this mean temperature the heat stored by a stress-free
+increment is exactly :math:`\rho c_p \, \Delta T`, whatever its size. ``r`` is the time
+increment times the heat source, and is
 defined at :math:`\Delta t = 0`. The solver enforces the 0D heat balance of the RVE
 on increments, :math:`-r = \Delta t \, Q`; the output ``Q`` is the flux
 :math:`-r/\Delta t` (zero at :math:`\Delta t = 0`). An adiabatic step
 (``thermal_control="heat_flux"``, ``Q = 0``) therefore reads ``r = 0``: an elastic
 cycle returns to its initial temperature, and the dissipated work heats the
-material at every increment, :math:`T_{n+1} \Delta\eta = \Delta W_m^d`. The total heat
+material at every increment, :math:`\bar{T} \Delta\eta = \Delta W_m^d`. The total heat
 released over a path is the sum of ``r``, not a time integral.
 
 Completion status
