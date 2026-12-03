@@ -32,6 +32,8 @@
 #include <vector>
 #include <functional>
 #include <algorithm>
+#include <cmath>
+#include <sstream>
 #include <armadillo>
 #include <memory>
 #include <dylib.hpp>
@@ -201,6 +203,114 @@ bool material_tangent_serves(const std::string &umat_name)
 {
     const umat_entry *entry = finite_entry_of(umat_name);
     return entry != nullptr && entry->convention.material_tangent;
+}
+
+namespace {
+
+// kernel of a face; the mechanical layout is the finite one when the name is finite only
+UmatKernel face_kernel(const umat_entry &entry, const bool &thermomechanical)
+{
+    if (thermomechanical) return entry.thermomechanical;
+    return (entry.mechanical != UmatKernel::none) ? entry.mechanical : entry.finite;
+}
+
+// integer a props entry counts items with; a negative or non-finite value counts none
+int item_count(const double &value)
+{
+    return (std::isfinite(value) && value > 0. && value < 1.e6) ? static_cast<int>(std::lround(value)) : 0;
+}
+
+// props a law needs given the @p n it has at @p p; @p items: its repeated items, -1 if not read
+int needed_props(const umat_size &sz, const bool &thermomechanical, const double *p, const int &n, int &items)
+{
+    const int lead = thermomechanical ? sz.thermal_props : 0;
+    items = 0;
+    switch (sz.rule) {
+        case UmatSizeRule::declared: {
+            if (sz.count_at < 0) return lead + sz.nprops;
+            if (n <= lead + sz.count_at) { items = -1; return lead + std::max(sz.nprops, sz.count_at + 1); }
+            items = item_count(p[lead + sz.count_at]);
+            return lead + sz.nprops + sz.props_per_item*items;
+        }
+        case UmatSizeRule::epchg: {
+            if (n < lead + 8) { items = -1; return lead + 8; }
+            const int crit = std::isfinite(p[lead + 7]) ? static_cast<int>(p[lead + 7]) : -1;
+            static const int n_crit[4] = {0, 6, 7, 9};   // Mises, Hill, DFA, anisotropic
+            return lead + 8 + 2*(item_count(p[lead + 5]) + item_count(p[lead + 6]))
+                   + ((crit >= 0 && crit <= 3) ? n_crit[crit] : 0);
+        }
+        case UmatSizeRule::sma_mono: {
+            if (n < lead + sz.nprops + 6) { items = -1; return lead + sz.nprops + 14; }
+            items = item_count(p[lead + sz.nprops + 5]);
+            return lead + sz.nprops + 14 + 6*items + items*items;
+        }
+        default: return -1;
+    }
+}
+
+}  // namespace
+
+umat_sizes umat_sizes_of(const std::string &umat_name, const arma::vec &props, const bool &thermomechanical)
+{
+    const umat_entry *entry = umat_entry_of(umat_name);
+    if (entry == nullptr) {
+        throw std::invalid_argument("umat_sizes: '" + umat_name + "' is not a law of the library");
+    }
+    const UmatKernel kernel = face_kernel(*entry, thermomechanical);
+    if (kernel == UmatKernel::none) {
+        throw std::invalid_argument("umat_sizes: '" + umat_name + "' has no "
+                                    + (thermomechanical ? "thermomechanical" : "mechanical") + " face");
+    }
+    const umat_size &sz = entry->sizes;
+    const int n = static_cast<int>(props.n_elem);
+    const bool counts = (sz.count_at >= 0) || (sz.rule == UmatSizeRule::epchg) || (sz.rule == UmatSizeRule::sma_mono);
+    umat_sizes out;
+    int items = 0;
+    if (sz.rule != UmatSizeRule::undeclared && sz.rule != UmatSizeRule::modular_stream && !(counts && n == 0)) {
+        out.nprops = needed_props(sz, thermomechanical, props.memptr(), n, items);
+    }
+    const bool modular = (kernel == UmatKernel::modular) || (kernel == UmatKernel::legacy_modular);
+    if (modular) {
+        // the engine counts its own statev, from props complete enough to configure it
+        if (n > 0 && (out.nprops < 0 || n >= out.nprops)) {
+            try {
+                out.nstatev = (kernel == UmatKernel::modular) ? modular_required_nstatev(props, thermomechanical)
+                                                              : legacy_required_nstatev(umat_name, props, thermomechanical);
+            }
+            catch (const std::exception &) {}
+        }
+    }
+    else if (sz.rule == UmatSizeRule::sma_mono) {
+        if (out.nprops >= 0 && items >= 0) out.nstatev = items + 8;
+    }
+    else if (sz.nstatev >= 0 && !(counts && (n == 0 || items < 0))) {
+        out.nstatev = sz.nstatev + sz.statev_per_item*items;
+    }
+    return out;
+}
+
+void check_props_size(const std::string &umat_name, const arma::mat &props, const bool &thermomechanical)
+{
+    const umat_entry *entry = umat_entry_of(umat_name);
+    if (entry == nullptr || face_kernel(*entry, thermomechanical) == UmatKernel::none) return;   // refused by the dispatch
+    const umat_size &sz = entry->sizes;
+    if (sz.rule == UmatSizeRule::undeclared || sz.rule == UmatSizeRule::modular_stream) return;
+    const int n = static_cast<int>(props.n_rows);
+    const bool counts = (sz.count_at >= 0) || (sz.rule != UmatSizeRule::declared);
+    const arma::uword n_cols = counts ? props.n_cols : std::min<arma::uword>(props.n_cols, 1);
+    for (arma::uword pt = 0; pt < n_cols; ++pt) {
+        int items = 0;
+        const int needed = needed_props(sz, thermomechanical, props.colptr(pt), n, items);
+        if (n >= needed) continue;
+        std::ostringstream msg;
+        msg << umat_name << (thermomechanical ? " (thermomechanical)" : "") << ": props holds " << n
+            << " values, at least " << needed << " are needed";
+        if (items > 0) msg << " for the " << items << " repeated items it declares";
+        else if (items < 0) msg << " to read the number of its repeated items";
+        if (thermomechanical) msg << " (" << sz.thermal_props << " thermal values in front of the mechanical props)";
+        msg << ". See the props of the law in the UMAT catalogue.";
+        throw std::invalid_argument(msg.str());
+    }
 }
 
 void check_ncp_serves(const std::string &umat_name, const int &ncp, const bool &thermomechanical)

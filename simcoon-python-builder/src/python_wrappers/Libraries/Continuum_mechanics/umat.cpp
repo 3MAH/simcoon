@@ -239,6 +239,20 @@ void require_writable_Detot(const py::array_t<double> &Detot_py, const simcoon::
 		                  : entry->condensed != simcoon::CondensedForms::none;
 	}
 	
+	py::dict umat_sizes(const std::string &umat_name, const py::object &props, const bool &thermomechanical) {
+		vec props_cpp;
+		if (!props.is_none()) {
+			const auto arr = py::array_t<double, py::array::c_style | py::array::forcecast>::ensure(props);
+			if (!arr || arr.ndim() != 1) throw std::invalid_argument("umat_sizes: props must be a one-dimensional sequence");
+			props_cpp = vec(arr.data(), arr.size());
+		}
+		const simcoon::umat_sizes sizes = simcoon::umat_sizes_of(umat_name, props_cpp, thermomechanical);
+		py::dict out;
+		out["nprops"] = (sizes.nprops >= 0) ? py::object(py::int_(sizes.nprops)) : py::object(py::none());
+		out["nstatev"] = (sizes.nstatev >= 0) ? py::object(py::int_(sizes.nstatev)) : py::object(py::none());
+		return out;
+	}
+
 	py::tuple launch_umat(const std::string &umat_name_py, const py::array_t<double> &etot_py, const py::array_t<double> &Detot_py, const py::array_t<double> &F0_py, const py::array_t<double> &F1_py, const py::array_t<double> &sigma_py, const py::array_t<double> &DR_py, const py::array_t<double> &props_py, const py::array_t<double> &statev_py, const double Time, const double DTime, const py::array_t<double> &Wm_py, const std::optional<py::array_t<double>> &T_py, const int &ndi, const std::optional<int> &nshr_py, const unsigned int &n_threads, const int &tangent_mode_py, const py::object &corate_py, const bool &work_correction_on, const std::string &tangent_output, const std::optional<bool> &start_py, const py::object &kinematic_form_py, const std::optional<py::array_t<double>> &DT_py, const std::string &condense, const std::string &ncp_name, const std::string &integrator_py){
 		// tangent_mode: 0 = none (explicit integration, Lt = elastic L),
 		//               1 = continuum, 2 = algorithmic (DEFAULT); the closest point is
@@ -368,6 +382,7 @@ void require_writable_Detot(const py::array_t<double> &Detot_py, const simcoon::
 		// The elastic stiffness L the laws also return is never handed back: a stack 6x6 per point.
 		cube Lt(ncomp, ncomp, nb_points, fill::none);
 		int nprops = list_props.n_rows;
+		simcoon::check_props_size(umat_name_py, list_props, false);
 		int nstatev = list_statev.n_rows;
 
 		switch (kernel) {
@@ -884,6 +899,7 @@ void require_writable_Detot(const py::array_t<double> &Detot_py, const simcoon::
 		if (list_etot.n_rows != 6 || list_Detot.n_rows != 6 || list_sigma.n_rows != 6 || list_Wm.n_rows != 4 || list_Wt.n_rows != 3) {
 			throw std::invalid_argument("umat_T: expected shapes (6,N) for etot/Detot/sigma, (4,N) for Wm and (3,N) for Wt");
 		}
+		simcoon::check_props_size(umat_name_py, list_props, true);
 		if (start) {   // serial: rho, c_p and the absolute temperatures of every point
 			for (arma::uword pt = 0; pt < nb_points; pt++)
 				simcoon::check_thermal_start(umat_name_py, unique_props ? props : vec(list_props.col(pt)), vec_T(pt), vec_DT(pt));

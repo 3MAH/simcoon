@@ -367,6 +367,7 @@ int solver_run(std::vector<block> &blocks, const double &T_init, const solver_ou
                                     + std::to_string(ctrl.tangent_mode));
     }
     const bool thermomechanical = std::any_of(blocks.begin(), blocks.end(), [](const block &b) { return b.type == 2; });
+    check_props_size(umat_name, props, thermomechanical);
     check_ncp_serves(umat_name, ctrl.ncp, thermomechanical);
     // the thermomechanical laws accepted are mechanical ones too, so one check covers a mixed run
     check_integrator_serves(umat_name, integrates_closest_point(ctrl.tangent_mode) ? ctrl.tangent_mode

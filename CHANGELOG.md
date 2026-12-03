@@ -37,6 +37,17 @@ Removals and renames scheduled for the next major version (breaking, kept in 2.x
 
 ## [Unreleased]
 
+### Added
+
+- `sim.umat_sizes(umat_name, props=None, thermomechanical=False)` (C++ `umat_sizes_of`): the
+  minimal number of props and state variables of a law on its mechanical or thermomechanical
+  face, `None` where the library cannot tell (UMEXT, UMABA, UMANS, PYEXT, the mean-field
+  schemes, the props of MODUL). The counts are declared in the registry (`umat_size` in
+  `umat_registry.hpp`); the laws with repeated items (branches of PRONK and ZENNK, terms of
+  OGDEN and SWANH, fibre families of HOLZA, surfaces of EPHIN and EPCHG, variants of SMAMO and
+  SMAMC) read their number in `props`, and the names served by the modular engine count their
+  state variables from it (`modular_required_nstatev`, `legacy_required_nstatev`).
+
 ### Changed
 
 - **Breaking: the `Lt_convert` keys `Dsigma_LieDD_2_DSDE`, `DsigmaDe_2_DSDE`,
@@ -78,6 +89,11 @@ Removals and renames scheduled for the next major version (breaking, kept in 2.x
   admissible (`thermal_state_admissible`) is a trial state of the calling solver: the solver cuts
   the increment and `sim.umat_T` raises `sim.StepCut` (ratio 0.5), where the laws returned NaN
   (the unified SMA laws already asked for a step cut). Valid inputs are unchanged, bit for bit.
+- A `props` vector too short for its law is refused before the first kernel call, by `solve`,
+  `sim.umat` and `sim.umat_T` (`check_props_size`): a `ValueError` naming the law, the number of
+  values needed and the number given, where the kernels raised
+  `IndexError: Mat::operator(): index out of bounds` or their own message. Valid inputs are
+  unchanged.
 - Documentation landing page on the microgen model (3MAH/microgen#154): cards
   linking the gallery sections, a first script, install tabs and the 3MAH
   ecosystem, with the shared `sphinx_rtd_theme` style (`docs/_static/custom.css`,
