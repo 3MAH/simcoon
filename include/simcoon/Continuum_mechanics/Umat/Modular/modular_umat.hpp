@@ -396,7 +396,7 @@ public:
      * @p props is @c [rho, c_p, the MODUL stream] (configure_from_props at offset 2). The entropy
      * is \f$ \eta = c_0 \ln(\theta/\theta_0) + \boldsymbol{\alpha}:\boldsymbol{\sigma} \f$, \f$ c_0 = \rho c_p \f$,
      * the dissipation \f$ \Delta\gamma_{loc} \f$ the @c Wm_d of the increment (PlasticityMechanism::compute_work)
-     * and the heat \f$ r = \Delta\gamma_{loc} - \theta_{n+1}\Delta\eta \f$ (heat_source_increment()). The stress
+     * and the heat \f$ r = \Delta\gamma_{loc} - \bar\theta\Delta\eta \f$ (heat_source_increment()). The stress
      * derivative \f$ \partial\boldsymbol{\sigma}/\partial\theta = \tilde{\mathbf{q}} - \sum_l
      * \tilde{\boldsymbol{\kappa}}^l P_\theta^l \f$ with \f$ P_\theta = \hat{B}^{-1}(\partial\Phi/\partial\theta +
      * \partial\Phi/\partial\boldsymbol{\sigma}:\tilde{\mathbf{q}}) \f$ on the rows of the committed state, where
@@ -437,7 +437,7 @@ public:
      * effective stress of this assembly (\f$ \mathbf{L} \f$ the block's tangent at the committed state), so the
      * inelastic strain of every mechanism enters as it enters the stress; a reference temperature
      * \f$ \theta_0 \le 0 \f$ is refused (std::invalid_argument). A step cut of run() returns the start state
-     * with a zero heat. @p Wt and @p Wt_r accumulate \f$ \theta_{n+1}\Delta\eta \f$ as the
+     * with a zero heat. @p Wt and @p Wt_r accumulate \f$ \bar\theta\Delta\eta \f$ as the
      * dedicated kernels, @p Wt_ir stays 0 (all three reset on @p start). The other arguments are those of run().
      */
     void run_T(

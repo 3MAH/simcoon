@@ -156,7 +156,7 @@ void external_umat_T(const vec &Etot, const vec &DEtot, vec &sigma, double &r, m
 {  	
 
     //Write here your UMAT. Contract of the simcoon thermomechanical kernels: r is the heat of the
-    //increment per unit reference volume, storage included, r = Dgamma - (T+DT)(eta_{n+1} - eta_n)
+    //increment per unit reference volume, storage included, r = Dgamma - T_lm (eta_{n+1} - eta_n), T_lm = DT/ln((T+DT)/T)
     //(heat_source_increment, tangent_assembly.hpp), drdE / drdT its derivatives.
 
 }

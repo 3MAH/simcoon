@@ -6,11 +6,12 @@ import pytest
 
 import simcoon as sim
 
-_KEYS = ["Dsigma_LieDD_2_DSDE", "DsigmaDe_2_DSDE", "DsigmaDe_JaumannDD_2_DSDE",
+_KEYS = ["Dtau_LieDD_2_DSDE", "DtauDe_2_DSDE", "DtauDe_JaumannDD_2_DSDE",
          "Dsigma_LieDD_Dsigma_JaumannDD", "Dsigma_LieDD_Dsigma_GreenNaghdiDD",
-         "Dsigma_LieDD_Dsigma_logarithmicDD", "DsigmaDe_GreenNaghdiDD_2_DSDE",
+         "Dsigma_LieDD_Dsigma_logarithmicDD", "DtauDe_GreenNaghdiDD_2_DSDE",
          "DSDE_2_Dsigma_GreenNaghdiDD", "DSDE_2_Dsigma_JaumannDD", "DSDE_2_Dsigma_LieDD",
-         "DSDE_2_Dsigma_logarithmicDD"]
+         "DSDE_2_Dsigma_logarithmicDD", "DSDE_2_Dtau_LieDD", "DSDE_2_Dtau_JaumannDD",
+         "DSDE_2_Dtau_GreenNaghdiDD", "DSDE_2_Dtau_logarithmicDD"]
 
 
 def _batch(n, seed=3):
@@ -37,12 +38,12 @@ def test_batch_matches_single_points(key):
 def test_batch_rejects_mismatched_point_counts():
     Lt, F, stress = _batch(10)
     with pytest.raises(ValueError, match="one entry per point"):
-        sim.Lt_convert(Lt, np.asfortranarray(F[:, :, :9]), stress, "DsigmaDe_2_DSDE")
+        sim.Lt_convert(Lt, np.asfortranarray(F[:, :, :9]), stress, "DtauDe_2_DSDE")
 
 
 @pytest.mark.parametrize("n_threads", [1, 2, 0])
 def test_batch_is_the_same_for_any_thread_count(n_threads):
     Lt, F, stress = _batch(500)
-    ref = np.asarray(sim.Lt_convert(Lt, F, stress, "DsigmaDe_2_DSDE", n_threads=4))
-    out = np.asarray(sim.Lt_convert(Lt, F, stress, "DsigmaDe_2_DSDE", n_threads=n_threads))
+    ref = np.asarray(sim.Lt_convert(Lt, F, stress, "DtauDe_2_DSDE", n_threads=4))
+    out = np.asarray(sim.Lt_convert(Lt, F, stress, "DtauDe_2_DSDE", n_threads=n_threads))
     np.testing.assert_array_equal(out, ref)

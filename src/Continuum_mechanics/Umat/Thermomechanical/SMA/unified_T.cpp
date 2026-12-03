@@ -794,7 +794,7 @@ void umat_sma_unified_T_T(const string &umat_name, const vec &Etot, const vec &D
     const double deta_dT = c_0/T1 + sum(dSdT%alpha) + dA_theta_dsF*P_theta(0) + dA_theta_dsR*P_theta(1);
 
     // heat of the increment and its derivatives (heat_source_increment)
-    heat_source_increment(Dgamma_loc, dDgamma_dE, dDgamma_dT, Deta, deta_dE, deta_dT, T1, r, drdE, drdT);
+    heat_source_increment(Dgamma_loc, dDgamma_dE, dDgamma_dT, Deta, deta_dE, deta_dT, T, T1, r, drdE, drdT);
 
     //Computation of the mechanical and thermal work quantities
     Wm += 0.5*sum((sigma_start+sigma)%DEtot);
@@ -802,8 +802,9 @@ void umat_sma_unified_T_T(const string &umat_name, const vec &Etot, const vec &D
     Wm_ir += 0.;
     Wm_d += Dgamma_loc;
 
-    Wt += T1*Deta;
-    Wt_r += T1*Deta;
+    const double T_lm = log_mean_temperature(T, T + DT);
+    Wt += T_lm*Deta;
+    Wt_r += T_lm*Deta;
     Wt_ir += 0.;
 
     ///@brief statev evolving variables

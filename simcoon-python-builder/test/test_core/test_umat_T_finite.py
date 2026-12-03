@@ -386,7 +386,7 @@ def test_rate_form_material_tangent_is_the_log_R_map(name):
     F1 = _F_of(_E1, _spin(0.2))
     x = _one_step(name, "rate", F1, 5.0, "material")
     box = _one_step(name, "rate", F1, 5.0, "box")
-    ref = sim.Lt_convert(box[5], _cube(F1), box[0], "DsigmaDe_2_DSDE")
+    ref = sim.Lt_convert(box[5], _cube(F1), box[0], "DtauDe_2_DSDE")
     np.testing.assert_allclose(x[5], ref, rtol=0, atol=1e-10 * np.abs(ref).max())
 
 

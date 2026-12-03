@@ -191,7 +191,7 @@ void umat_prony_Nfast_T(const vec &Etot, const vec &DEtot, vec &sigma, double &r
     // heat of the increment and its derivatives (heat_source_increment)
     const double T1 = T + DT;
     heat_source_increment(Dgamma_loc, dDgamma_dE, dDgamma_dT, Deta, mul6_At(st.dSdE, alpha),
-                          c_0/T1 + dot(alpha, st.dSdT), T1, r, drdE, drdT);
+                          c_0/T1 + dot(alpha, st.dSdT), T, T1, r, drdE, drdT);
     
     //Computation of the mechanical and thermal work quantities
     Wm += 0.5*sum((sigma_start+sigma)%DEtot);
@@ -199,9 +199,10 @@ void umat_prony_Nfast_T(const vec &Etot, const vec &DEtot, vec &sigma, double &r
     Wm_ir += 0.;
     Wm_d += Dgamma_loc;
     
-    Wt += (T+DT)*Deta;
-    Wt_r += (T+DT)*Deta_r;
-    Wt_ir += (T+DT)*Deta_ir;
+    const double T_lm = log_mean_temperature(T, T + DT);
+    Wt += T_lm*Deta;
+    Wt_r += T_lm*Deta_r;
+    Wt_ir += T_lm*Deta_ir;
     
     statev(0) = T_init;
     //From the statev to the internal variables

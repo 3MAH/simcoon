@@ -22,6 +22,8 @@
 #include <iostream>
 #include <map>
 #include <string>
+#include <sstream>
+#include <cmath>
 #include <stdexcept>
 #include <fstream>
 #include <assert.h>
@@ -293,6 +295,24 @@ int kernel_tangent_mode(const int &integrator, const int &tangent_mode, const st
             throw std::invalid_argument("integrator must be 'cutting_plane', 'closest_point' or 'default'; got code "
                                         + std::to_string(integrator));
     }
+}
+
+void check_thermal_start(const std::string &umat_name, const arma::vec &props, const double &T, const double &DT)
+{
+    const auto refuse = [&](const std::string &what, const double &value) {
+        std::ostringstream msg;
+        msg << umat_name << " (thermomechanical): " << what << " = " << value;
+        throw std::invalid_argument(msg.str());
+    };
+    if (props.n_elem < 2) refuse("props must start with [rho, c_p]; number of props", static_cast<double>(props.n_elem));
+    if (!(props(0) > 0.) || !std::isfinite(props(0))) refuse("the density rho (props[0]) must be positive, rho", props(0));
+    if (!(props(1) > 0.) || !std::isfinite(props(1))) refuse("the heat capacity c_p (props[1]) must be positive, c_p", props(1));
+    const umat_entry *entry = umat_entry_of(umat_name);
+    const bool sma = (entry != nullptr) && ((entry->thermomechanical == UmatKernel::sma_unified) || (entry->thermomechanical == UmatKernel::sma_unified_R));
+    if (sma && ((props.n_elem < 3) || !(props(2) > 0.) || !std::isfinite(props(2))))
+        refuse("the martensite heat capacity c_p^M (props[2]) must be positive, c_p^M", props.n_elem < 3 ? 0. : props(2));
+    if (!(T > 0.) || !std::isfinite(T)) refuse("the temperature must be an absolute temperature in kelvin (T > 0), T", T);
+    if (!thermal_state_admissible(T, DT)) refuse("the temperature at the end of the increment must be positive and finite, T + DT", T + DT);
 }
 
 bool total_formulation_serves_T(const std::string &umat_name)
@@ -1041,6 +1061,16 @@ void run_umat_T(phase_characteristics &rve, const mat &DR,const double &Time,con
     
     if (Time > simcoon::limit) {
         start = false;
+    }
+    {
+        const auto sv_T = std::dynamic_pointer_cast<state_variables_T>(rve.sptr_sv_global);
+        if (sv_T) {
+            if (start) check_thermal_start(rve.sptr_matprops->umat_name, rve.sptr_matprops->props, sv_T->T, sv_T->DT);
+            else if (!thermal_state_admissible(sv_T->T, sv_T->DT)) {   // a trial of the solver: step cut
+                tnew_dt = 0.5;
+                return;
+            }
+        }
     }
     switch (control_type) {
         case 1: {

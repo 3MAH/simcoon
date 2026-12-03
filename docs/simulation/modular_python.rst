@@ -282,7 +282,8 @@ derivatives are written once on the mechanisms (``ModularUMAT::run_T``): the ent
 isotropic hardening work :math:`\tfrac12 (R_n + R_{n+1})\,\Delta p` stored in ``Wm_ir``; the
 back-stress energy :math:`\sum_i \tfrac12 (\mathbf{X}_i^n + \mathbf{X}_i^{n+1}) : \Delta\mathbf{a}_i`
 in ``Wm_r``, since a reverse loading recovers it; the rest dissipated, ``Wm_d``) and
-:math:`r = \Delta\gamma_{loc} - \theta_{n+1}\,\Delta\eta` (see :doc:`solver`). A
+:math:`r = \Delta\gamma_{loc} - \bar\theta\,\Delta\eta`, :math:`\bar\theta` the logarithmic mean
+temperature of the increment (see :doc:`solver`). A
 composition equivalent to ``EPICP`` or ``EPKCP`` is that kernel, stress, temperature and
 works to round-off, under every tangent mode and integrator and under both finite-strain
 forms. The derivatives of the heat are exact for isotropic hardening (the turning of the

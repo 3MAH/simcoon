@@ -133,15 +133,20 @@ def test_heat_derivatives_match_finite_differences(mat, nstatev, tol, integrator
     assert np.abs(drdE - fdE).max() < tol * np.abs(fdE).max()
     assert abs(drdT - fdT) < max(1e-6, 0.1 * tol) * abs(fdT)
 
+def _log_mean(T):
+    """Logarithmic mean temperature of each increment, the one that multiplies the entropy increment."""
+    return np.diff(T) / np.log(T[1:] / T[:-1])
+
+
 
 def test_adiabatic_plastic_heating_balances_the_dissipation():
-    """EPICP-like composition under Q = 0: T_{n+1} Delta eta = Delta Wm_d at every increment, with the
+    """EPICP-like composition under Q = 0: T_lm Delta eta = Delta Wm_d at every increment (log-mean temperature), with the
     thermodynamic split (isotropic hardening work in Wm_ir, back-stress energy in Wm_r, not dissipated)."""
     res = _run("MODUL", _props(AF), 14, "adiabatic")
     T, Wm = np.asarray(res["Temp"]).ravel(), np.asarray(res["Wm"])
     eta = RHO * C_P * np.log(T / T0) + ALPHA * np.asarray(res["Stress"])[:3].sum(axis=0)
     assert T[-1] > T0 + 5. and Wm[2, -1] > 0.
-    np.testing.assert_allclose(T[1:] * np.diff(eta), np.diff(Wm[3]), rtol=0, atol=1e-6 * np.diff(Wm[3]).max())
+    np.testing.assert_allclose(_log_mean(T) * np.diff(eta), np.diff(Wm[3]), rtol=0, atol=1e-6 * np.diff(Wm[3]).max())
     np.testing.assert_allclose(Wm[0], Wm[1:].sum(axis=0), rtol=1e-12)
 
 
@@ -185,7 +190,7 @@ def test_entropic_block_with_a_mechanism_heat_derivatives_match_finite_differenc
 
 
 def test_entropic_block_with_plasticity_heat_is_the_dissipation_minus_the_entropy():
-    """omega = 1 + J2 plasticity, imposed temperature ramp, total form: r_n = dWm_d - T_{n+1} d eta with
+    """omega = 1 + J2 plasticity, imposed temperature ramp, total form: r_n = dWm_d - T_lm d eta with
     eta = c_0 ln(T/T_0) + alpha tr tau - W_iso(H_e)/T_0, H_e = ln V - EP - alpha (T - T_0) rebuilt from
     the outputs and the stored plastic strain (statev [T_init, p, EP])."""
     res = _run("MODUL", _props(ENTROPIC_PLAST), ENTROPIC_PLAST.nstatev, "imposed", ct="green_lagrange", form="total",
@@ -198,7 +203,7 @@ def test_entropic_block_with_plasticity_heat_is_the_dissipation_minus_the_entrop
     W_iso = 0.5 * MU_E * (I1b - 3)
     eta = RHO * C_P * np.log(T / T0) + ALPHA * np.asarray(res["Kirchhoff"])[:3].sum(axis=0) - W_iso / T0
     assert Wm[3, -1] > 0. and np.abs(EP).max() > 1e-3
-    np.testing.assert_allclose(r[1:], np.diff(Wm[3]) - T[1:] * np.diff(eta), rtol=0, atol=1e-8 * np.abs(r).max())
+    np.testing.assert_allclose(r[1:], np.diff(Wm[3]) - _log_mean(T) * np.diff(eta), rtol=0, atol=1e-8 * np.abs(r).max())
 
 
 # --- viscoelastic face: PRONK_T / ZENER_T parity, the heat contract, the thermal strain of the branches
@@ -318,14 +323,14 @@ DAMAGE_PRAGER = ModularMaterial(IsotropicElasticity(E, NU, ALPHA),
 
 def test_damage_dissipation_is_the_trapezoid_on_the_driving_force():
     """Uniaxial, alpha = 0, imposed temperature ramp: the heat of each increment is the dissipation
-    minus T_{n+1} c_0 ln(T_{n+1}/T_n); the trapezoid is exact for the linear law (it telescopes to
+    minus the stored heat c_0 (T_{n+1} - T_n); the trapezoid is exact for the linear law (it telescopes to
     (Y_{n+1}^2 - Y_n^2) / (2 (Y_c - Y_0)) once damage grows at both ends); nothing stored."""
     res = _run("MODUL", _props(DAMAGE_0), DAMAGE_0.nstatev, "imposed", eps=0.05, ninc=40)
     Wm, r, S, T = (np.asarray(res[k]) for k in ("Wm", "r", "Stress", "Temp"))
     D = np.asarray(res["Statev"])[1]
     T = T.ravel()
     assert D[-1] > 0.1 and np.abs(Wm[2]).max() == 0.
-    np.testing.assert_allclose(r.ravel()[1:], np.diff(Wm[3]) - T[1:] * RHO * C_P * np.log(T[1:] / T[:-1]),
+    np.testing.assert_allclose(r.ravel()[1:], np.diff(Wm[3]) - RHO * C_P * np.diff(T),
                                rtol=0, atol=1e-10 * np.abs(r).max())
     Y = 0.5 * (S[0] / (1 - D)) ** 2 / E
     on = np.nonzero(D[:-1] > 0.)[0]   # increments whose both ends are on the damage branch
@@ -374,7 +379,7 @@ def test_energetic_hyperelastic_block_is_the_linear_face_at_small_strain():
 
 
 def test_entropic_rubber_heat_is_the_entropy_of_the_potential():
-    """omega = 1, imposed temperature ramp: r_n = -T_{n+1} [c_0 ln(T_{n+1}/T_n) + alpha d(tr tau)
+    """omega = 1, imposed temperature ramp: r_n = -T_lm [c_0 ln(T_{n+1}/T_n) + alpha d(tr tau)
     - d W_iso / theta_0] exactly (no dissipation), W_iso = mu/2 (I1_bar - 3) rebuilt from ln V
     - alpha (T - T_0) I; nothing dissipated nor stored."""
     res = _run("MODUL", _props(RUBBER), RUBBER.nstatev, "imposed", ct="green_lagrange", form="total", eps=0.3, ninc=60)
@@ -385,7 +390,7 @@ def test_entropic_rubber_heat_is_the_entropy_of_the_potential():
     W_iso = 0.5 * MU_R * (I1b - 3)
     tr_tau = np.asarray(res["Kirchhoff"])[:3].sum(axis=0)
     eta = RHO * C_P * np.log(T / T0) + ALPHA_R * tr_tau - W_iso / T0
-    np.testing.assert_allclose(r[1:], -T[1:] * np.diff(eta), rtol=0, atol=1e-8 * np.abs(r).max())
+    np.testing.assert_allclose(r[1:], -_log_mean(T) * np.diff(eta), rtol=0, atol=1e-8 * np.abs(r).max())
     assert np.abs(Wm[2:]).max() == 0. and np.abs(W_iso).max() > 1e-2
 
 

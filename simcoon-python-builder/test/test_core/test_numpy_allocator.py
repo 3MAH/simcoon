@@ -97,7 +97,7 @@ def _exercise(kind):
     # Small vector copy; matrix/cube view fallbacks; zero-copy output capsules.
     elastic = sim.L_iso(_layout([70000., 0.3], kind), "Enu")
     tangent = _layout(np.repeat(elastic[:, :, None], n, axis=2), kind)
-    converted = sim.Lt_convert(tangent, eye, col(np.zeros(6)), "DsigmaDe_2_DSDE")
+    converted = sim.Lt_convert(tangent, eye, col(np.zeros(6)), "DtauDe_2_DSDE")
     strain = sim.Log_strain(eye)
     return (*outputs, elastic, converted, strain)
 
