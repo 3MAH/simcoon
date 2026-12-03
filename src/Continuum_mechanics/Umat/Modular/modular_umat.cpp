@@ -1213,9 +1213,10 @@ void ModularUMAT::run_T(
         dW_dT = arma::dot(Lt_inv_T, dSdT_eff - w0 * T_iso);
     }
     heat_source_increment(Dgamma, dDgamma_dE, dDgamma_dT, Deta, arma::vec(mul6_At(dSdE, alpha) - w0 * dW_dE),
-                          c_0 / T1 + arma::dot(dSdT, alpha) - w0 * dW_dT, T1, r, drdE, drdT);
-    Wt += T1 * Deta;
-    Wt_r += T1 * Deta;
+                          c_0 / T1 + arma::dot(dSdT, alpha) - w0 * dW_dT, T, T1, r, drdE, drdT);
+    const double T_lm = log_mean_temperature(T, T + DT);
+    Wt += T_lm*Deta;
+    Wt_r += T_lm*Deta;
     if (entropic) {   // the end state is the next start of a sequential path: its W_iso is at hand
         iso_memo_key(iso_key_[1], Etot_end, nullptr, T1, statev);
         iso_W_[1] = elasticity_.W_iso();

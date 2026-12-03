@@ -259,24 +259,44 @@ ContinuumTangent compute_tangent_operator(
     const std::function<arma::mat()>& dLambda_dsigma = nullptr);
 
 /**
+ * @brief Logarithmic mean of the start and end temperatures of an increment.
+ *
+ * \f[ \bar\theta = \frac{\theta_{n+1} - \theta_n}{\ln(\theta_{n+1}/\theta_n)}, \f]
+ * the temperature for which \f$ \bar\theta \, \Delta\eta \f$ is the exact heat
+ * \f$ \int \theta \, \mathrm{d}\eta \f$ of an entropy \f$ c_0 \ln\theta \f$. It lies between the two
+ * temperatures and equals them for an isothermal increment.
+ *
+ * @param T0 temperature at the start of the increment, \f$ \theta_n \f$ (K, positive)
+ * @param T1 temperature at the end of the increment, \f$ \theta_{n+1} \f$ (K, positive)
+ * @param[out] dT1 if not null, \f$ \partial\bar\theta/\partial\theta_{n+1} \f$
+ * @return \f$ \bar\theta \f$
+ */
+double log_mean_temperature(const double &T0, const double &T1, double *dT1 = nullptr);
+
+/**
  * @brief Heat released over a thermomechanical increment and its exact derivatives.
  *
  * The thermomechanical UMATs return the heat of the increment, per unit reference volume,
- * \f[ R = \Delta t \, r = \Delta\gamma_{loc} - \theta_{n+1} \left( \eta_{n+1} - \eta_n \right), \f]
- * with \f$ \Delta\gamma_{loc} \f$ the dissipation the kernel adds to \f$ W_m^d \f$ and \f$ \eta \f$ its
- * entropy, a state function. \f$ R \f$ includes the thermal storage, \f$ R = 0 \f$ is the adiabatic
- * condition (also at \f$ \Delta t = 0 \f$, where it gives the instantaneous adiabatic temperature
- * jump) and a closed elastic cycle under \f$ R = 0 \f$ returns to its initial temperature. The
- * derivatives follow from those of \f$ \Delta\gamma_{loc} \f$ and \f$ \eta_{n+1} \f$:
+ * \f[ R = \Delta t \, r = \Delta\gamma_{loc} - \bar\theta \left( \eta_{n+1} - \eta_n \right), \f]
+ * with \f$ \Delta\gamma_{loc} \f$ the dissipation the kernel adds to \f$ W_m^d \f$, \f$ \eta \f$ its
+ * entropy, a state function, and \f$ \bar\theta \f$ the logarithmic mean temperature of the increment
+ * (log_mean_temperature()). \f$ R \f$ includes the thermal storage. With
+ * \f$ \eta = c_0 \ln(\theta/\theta_0) + \ldots \f$ the storage of a stress-free increment is exactly
+ * \f$ c_0 \, \Delta\theta \f$, so conduction conserves the energy whatever the increment size.
+ * \f$ R = 0 \f$ is the adiabatic condition (also at \f$ \Delta t = 0 \f$, where it gives the
+ * instantaneous adiabatic temperature jump): without dissipation it reads \f$ \Delta\eta = 0 \f$, and a
+ * closed elastic cycle returns to its initial temperature. The derivatives follow from those of
+ * \f$ \Delta\gamma_{loc} \f$, \f$ \eta_{n+1} \f$ and \f$ \bar\theta \f$:
  * \f[ \frac{\partial R}{\partial \boldsymbol{\varepsilon}} = \frac{\partial \Delta\gamma_{loc}}{\partial \boldsymbol{\varepsilon}}
- *     - \theta_{n+1} \frac{\partial \eta_{n+1}}{\partial \boldsymbol{\varepsilon}}, \qquad
- *     \frac{\partial R}{\partial \theta} = \frac{\partial \Delta\gamma_{loc}}{\partial \theta} - \Delta\eta
- *     - \theta_{n+1} \frac{\partial \eta_{n+1}}{\partial \theta}. \f]
- * For the Gibbs energies of the thermomechanical kernels,
- * \f$ \eta = c_0 \ln(\theta/\theta_0) + \boldsymbol{\alpha} : \boldsymbol{\sigma} + \ldots \f$, so that
- * \f$ \theta \, \partial\eta/\partial\theta \f$ at fixed strain is the heat capacity at constant strain
- * \f$ c_0 - \theta \, \boldsymbol{\alpha} : \mathbf{L} : \boldsymbol{\alpha} \f$ (with \f$ c_0 = \rho c_p \f$
- * the heat capacity at constant stress).
+ *     - \bar\theta \frac{\partial \eta_{n+1}}{\partial \boldsymbol{\varepsilon}}, \qquad
+ *     \frac{\partial R}{\partial \theta} = \frac{\partial \Delta\gamma_{loc}}{\partial \theta}
+ *     - \frac{\partial \bar\theta}{\partial \theta_{n+1}} \Delta\eta
+ *     - \bar\theta \frac{\partial \eta_{n+1}}{\partial \theta}. \f]
+ * The Gibbs energies of the thermomechanical kernels are unchanged by this choice,
+ * \f$ \eta = -\partial G/\partial\theta = c_0 \ln(\theta/\theta_0) + \boldsymbol{\alpha} : \boldsymbol{\sigma} + \ldots \f$,
+ * so that \f$ \theta \, \partial\eta/\partial\theta \f$ at fixed stress is \f$ c_0 = \rho c_p \f$ and at
+ * fixed strain the heat capacity at constant strain
+ * \f$ c_0 - \theta \, \boldsymbol{\alpha} : \mathbf{L} : \boldsymbol{\alpha} \f$.
  *
  * @param Dgamma dissipation of the increment, \f$ \Delta\gamma_{loc} \f$
  * @param dDgamma_dE \f$ \partial\Delta\gamma_{loc}/\partial\boldsymbol{\varepsilon} \f$ (6)
@@ -284,6 +304,7 @@ ContinuumTangent compute_tangent_operator(
  * @param Deta entropy increment \f$ \eta_{n+1} - \eta_n \f$
  * @param deta_dE \f$ \partial\eta_{n+1}/\partial\boldsymbol{\varepsilon} \f$ (6)
  * @param deta_dT \f$ \partial\eta_{n+1}/\partial\theta \f$
+ * @param T0 temperature at the start of the increment, \f$ \theta_n \f$
  * @param T1 temperature at the end of the increment, \f$ \theta_{n+1} \f$
  * @param[out] r heat of the increment \f$ R \f$ (MPa, i.e. MJ/m\f$^3\f$)
  * @param[out] drdE \f$ \partial R/\partial\boldsymbol{\varepsilon} \f$ (6)
@@ -291,6 +312,6 @@ ContinuumTangent compute_tangent_operator(
  */
 void heat_source_increment(const double &Dgamma, const arma::vec &dDgamma_dE, const double &dDgamma_dT,
                            const double &Deta, const arma::vec &deta_dE, const double &deta_dT,
-                           const double &T1, double &r, arma::vec &drdE, double &drdT);
+                           const double &T0, const double &T1, double &r, arma::vec &drdE, double &drdT);
 
 } // namespace simcoon

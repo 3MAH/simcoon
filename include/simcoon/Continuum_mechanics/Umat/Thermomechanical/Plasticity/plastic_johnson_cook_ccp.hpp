@@ -56,9 +56,9 @@ namespace simcoon{
  * \f$ G^{ir} = f_\theta(\theta)\,B p^{n+1}/(n+1) \f$ depends on the temperature, so besides the
  * thermoelastic entropy \f$ \eta_r = c_0 \ln(\theta/\theta_0) + \boldsymbol{\alpha}:\boldsymbol{\sigma} \f$
  * the kernel carries \f$ \eta_{ir} = -\partial G^{ir}/\partial\theta = -f'_\theta\, B p^{n+1}/(n+1) \geq 0 \f$
- * (\f$ W_t^{ir} \f$ accumulates \f$ \theta_{n+1}\,\Delta\eta_{ir} \f$, the \f$ \theta_{n+1} \f$ of \f$ r \f$). No
+ * (\f$ W_t^{ir} \f$ accumulates \f$ \bar\theta\,\Delta\eta_{ir} \f$, the \f$ \bar\theta \f$ of \f$ r \f$). No
  * Taylor-Quinney coefficient is introduced: \f$ r \f$ is the heat of the increment
- * \f$ r = \Delta\gamma_{loc} - \theta_{n+1}\,\Delta\eta \f$ (heat_source_increment()), with
+ * \f$ r = \Delta\gamma_{loc} - \bar\theta\,\Delta\eta \f$ (heat_source_increment()), with
  * \f$ \eta = \eta_r + \eta_{ir} \f$ and the dissipation the kernel adds to \f$ W_m^d \f$,
  * \f$ \Delta\gamma_{loc} = \tfrac12 (\boldsymbol{\sigma}^n + \boldsymbol{\sigma}^{n+1}):\Delta\boldsymbol{\varepsilon}^{p}
  * + \tfrac12 (A_p^n + A_p^{n+1})\,\Delta p \f$, \f$ A_p = -f_\theta B p^{n} \f$ (same energy split as
@@ -71,7 +71,7 @@ namespace simcoon{
  * the end stress dropping out by homogeneity), and
  * \f$ \partial\eta_{ir}/\partial\theta = -f''_\theta B p^{n+1}/(n+1) \f$,
  * \f$ \partial\eta_{ir}/\partial p = -f'_\theta B p^n \f$. Under adiabatic loading
- * (\f$ r = 0 \f$) every increment satisfies \f$ \theta_{n+1}\Delta\eta = \Delta W_m^d \f$.
+ * (\f$ r = 0 \f$) every increment satisfies \f$ \bar\theta\Delta\eta = \Delta W_m^d \f$.
  *
  * **Tangent modes.** The mechanical block \f$ \partial\boldsymbol{\sigma}/\partial\boldsymbol{\varepsilon} \f$
  * follows @p tangent_mode (continuum or algorithmic). As in the other thermomechanical kernels,

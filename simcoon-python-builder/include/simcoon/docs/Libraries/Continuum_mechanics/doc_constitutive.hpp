@@ -862,12 +862,17 @@ constexpr auto umat_T = R"pbdoc(
         Rotation increment, shape (3, 3, N) (ignored by the total form).
     props, statev, Wm, Wt : numpy.ndarray
         Material parameters, state variables, mechanical work terms (4, N)
-        and thermal work terms (3, N).
+        and thermal work terms (3, N). The props start with the density and
+        the heat capacity per mass at constant stress, [rho, c_p, ...] (the
+        unified SMA laws: [rho, c_p^A, c_p^M, ...]); a start call raises
+        ValueError unless they are positive.
     time, dtime : float
         Time at the start of the increment and its increment (zero accepted).
     T, DT : numpy.ndarray
-        Temperature at the start of the increment and its increment, one entry
-        per point.
+        Absolute temperature (kelvin) at the start of the increment and its
+        increment, one entry per point. T and T + DT must be positive: a start
+        call raises ValueError otherwise, a later call raises StepCut (a trial
+        state of the calling solver).
     ndi, nshr, n_threads, tangent_mode, start, condense, integrator, ncp
         As umat (ncp: read by MODUL and the legacy names it serves, and by the
         unified SMA laws under the closest point, their default). Under

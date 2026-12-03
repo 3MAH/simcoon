@@ -1,8 +1,9 @@
 """Heat contract of the thermomechanical UMATs (sim.umat_T, the thermomechanical solver).
 
 r is the heat of the increment per unit reference volume, storage included:
-r = Delta gamma - T_{n+1} (eta_{n+1} - eta_n), with Delta gamma the dissipation added to Wm_d and
-eta = c_0 ln(T/T_init) + alpha:sigma + ... the entropy. r = 0 is the adiabatic condition, at any
+r = Delta gamma - T_lm (eta_{n+1} - eta_n), with Delta gamma the dissipation added to Wm_d,
+eta = c_0 ln(T/T_init) + alpha:sigma + ... the entropy and T_lm = (T_{n+1} - T_n) / ln(T_{n+1}/T_n)
+the logarithmic mean temperature of the increment. r = 0 is the adiabatic condition, at any
 time increment (zero included), and drdE / drdT are its derivatives.
 """
 
@@ -79,6 +80,35 @@ def _umat_T(name, state, De, DT, **kw):
     return sim.umat_T(name, etot, _col(De), sigma, np.asfortranarray(np.eye(3)[:, :, None]), _col(props),
                       statev.copy(order="F"), 1.0, 0.05, np.zeros((4, 1), order="F"), np.zeros((3, 1), order="F"),
                       T, np.array([DT]), n_threads=1, **kw)
+
+
+@pytest.mark.parametrize("name", ["ELISO", "EPICP", "ZENER"])
+@pytest.mark.parametrize("DT", [1e-3, 1., 100., -150.])
+def test_stress_free_increment_stores_the_heat_capacity(name, DT):
+    """Without expansion nor strain the heat of an increment is -rho c_p DT whatever its size, and
+    drdT is -rho c_p: conduction between such points conserves the energy."""
+    props = np.array(CASES[name][0])
+    props[4] = 0.
+    c_0 = props[0] * props[1]
+    virgin = (props, _col(np.zeros(6)), _col(np.zeros(6)), _col(np.zeros(CASES[name][1])), np.array([293.15]))
+    out = _umat_T(name, virgin, np.zeros(6), DT, start=True)
+    np.testing.assert_allclose(out[4].ravel()[0], -c_0 * DT, rtol=1e-9)
+    np.testing.assert_allclose(out[8].ravel()[0], -c_0, rtol=1e-12)
+
+
+@pytest.mark.parametrize("factor", [0.5, 0.999, 1.001, 2.])
+def test_heat_derivatives_are_continuous_through_a_nearly_isothermal_increment(factor):
+    """The logarithmic mean temperature switches to its series below |ln(T1/T0)| = 1e-4: the heat
+    and its derivatives match finite differences on both sides of the switch."""
+    state = _loaded_state("EPICP")
+    De0, DT0 = np.array([2e-4, -6e-5, -6e-5, 1e-4, 0., 0.]), state[4][0] * np.expm1(1e-4 * factor)
+    _, drdE, drdT = _heat("EPICP", state, De0, DT0)
+    h, hT = 1e-7, 1e-5 * DT0
+    fdE = np.array([(_heat("EPICP", state, De0 + h * e, DT0)[0] - _heat("EPICP", state, De0 - h * e, DT0)[0]) / (2 * h)
+                    for e in np.eye(6)])
+    fdT = (_heat("EPICP", state, De0, DT0 + hT)[0] - _heat("EPICP", state, De0, DT0 - hT)[0]) / (2 * hT)
+    assert np.abs(drdE - fdE).max() < 1e-8 * np.abs(fdE).max()
+    assert abs(drdT - fdT) < 1e-6 * abs(fdT)
 
 
 @pytest.mark.parametrize("name, props, nstatev, De0, eps", [
@@ -168,10 +198,15 @@ def test_adiabatic_elastic_cycle_follows_the_isentrope():
     np.testing.assert_allclose(T, T0 * np.exp(-ALPHA * trs / C0), rtol=0, atol=1e-5)
     np.testing.assert_allclose(T[-1], T0, rtol=0, atol=1e-5)
 
+def _log_mean(T):
+    """Logarithmic mean temperature of each increment, the one that multiplies the entropy increment."""
+    return np.diff(T) / np.log(T[1:] / T[:-1])
+
+
 
 def test_adiabatic_plastic_heating_balances_the_dissipation():
-    """EPICP under Q = 0: each increment satisfies T_{n+1} (eta_{n+1} - eta_n) = Delta Wm_d, with
-    eta = c_0 ln(T/T_init) + alpha tr(sigma)."""
+    """EPICP under Q = 0: each increment satisfies T_lm (eta_{n+1} - eta_n) = Delta Wm_d, with
+    eta = c_0 ln(T/T_init) + alpha tr(sigma) and T_lm the logarithmic mean temperature."""
     props = np.array([RHO, C_P, 210000., 0.3, ALPHA, 300., 500., 0.4])
     T0 = 293.15
     st = StepThermomeca(control=UNI, value=[0.05, 0, 0, 0, 0, 0], ninc=50, time=1.0,
@@ -181,7 +216,7 @@ def test_adiabatic_plastic_heating_balances_the_dissipation():
     eta = C0 * np.log(T / T0) + ALPHA * np.asarray(res["Stress"])[:3].sum(axis=0)
     dWd = np.diff(np.asarray(res["Wm"])[3])
     assert T[-1] > T0 + 1.0
-    np.testing.assert_allclose(T[1:] * np.diff(eta), dWd, rtol=0, atol=1e-5 * dWd.max())
+    np.testing.assert_allclose(_log_mean(T) * np.diff(eta), dWd, rtol=0, atol=1e-5 * dWd.max())
     np.testing.assert_allclose(np.asarray(res["r"]).ravel()[1:], 0.0, atol=1e-6)
 
 

@@ -263,7 +263,7 @@ void umat_plasticity_iso_T(const vec &Etot, const vec &DEtot, vec &sigma, double
     // heat of the increment and its derivatives (heat_source_increment)
     const double T1 = T + DT;
     heat_source_increment(Dgamma_loc, dDgamma_dE, dDgamma_dT, Deta, mul6_At(dSdE, alpha), c_0/T1 + sum(dSdT%alpha),
-                          T1, r, drdE, drdT);
+                          T, T1, r, drdE, drdT);
     
     //Computation of the mechanical and thermal work quantities
     Wm += 0.5*sum((sigma_start+sigma)%DEtot);
@@ -271,9 +271,10 @@ void umat_plasticity_iso_T(const vec &Etot, const vec &DEtot, vec &sigma, double
     Wm_ir += -0.5*(A_p_start + A_p)*Dp;
     Wm_d += Dgamma_loc;
     
-    Wt += (T+DT)*Deta;
-    Wt_r += (T+DT)*Deta_r;
-    Wt_ir += (T+DT)*Deta_ir;
+    const double T_lm = log_mean_temperature(T, T + DT);
+    Wt += T_lm*Deta;
+    Wt_r += T_lm*Deta_r;
+    Wt_ir += T_lm*Deta_ir;
     
     ///@brief statev evolving variables
     //statev
