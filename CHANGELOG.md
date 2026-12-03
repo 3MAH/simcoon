@@ -50,7 +50,33 @@ Removals and renames scheduled for the next major version (breaking, kept in 2.x
   `DSDE_2_Dtau_logarithmicDD` are added, so that a round trip returns the
   tangent (with `DSDE_2_Dsigma_LieDD` it returned `Lt / J`). `Lt_convert` has a
   docstring listing every key and the measure it works on.
-
+- **Heat of a thermomechanical increment on the logarithmic mean temperature.** The
+  thermomechanical laws return `r = Dgamma - T_lm (eta_{n+1} - eta_n)` with
+  `T_lm = (T_{n+1} - T_n) / ln(T_{n+1}/T_n)` (`log_mean_temperature`), where they used the end
+  temperature `T_{n+1}` (`heat_source_increment`, which now takes both temperatures). The free
+  energies, the entropy `eta = rho c_p ln(T/T_init) + alpha:sigma + ...` and the heat capacities
+  they give are unchanged: only the temperature that multiplies the entropy increment changes,
+  and `T_lm c_0 ln(T_{n+1}/T_n)` is exactly `c_0 (T_{n+1} - T_n)`. A stress-free increment now
+  stores `rho c_p DT` whatever its size, so conduction between material points conserves the
+  energy (the end-temperature form stored `rho c_p T_{n+1} ln(T_{n+1}/T_n)`, 15 % more on a
+  100 K step from 293 K). The adiabatic condition `r = 0` without dissipation is still
+  `eta_{n+1} = eta_n`: an adiabatic elastic cycle returns to its initial temperature to round-off,
+  and over a closed elastic loop the entropy sums to zero exactly while the heat equals the work
+  at second order in the increment. `drdT` carries the derivative of `T_lm` and `Wt`, `Wt_r`,
+  `Wt_ir` accumulate `T_lm` times the entropy increments, so `r = DWm_d - DWt` holds as before.
+  Results of thermomechanical paths move at first order in the temperature increment
+  (1.4e-4 relative on the temperature of the adiabatic plastic test at 50 increments).
+- Thermomechanical laws (`sim.umat_T`, the solver with thermomechanical steps): a start call
+  checks its thermal inputs (`check_thermal_start`) and raises `ValueError`
+  (`std::invalid_argument`) naming the law, the quantity and its value for a density or a heat
+  capacity that is not positive (`props[0]`, `props[1]`, and `props[2]` for the unified SMA laws)
+  and for a temperature that is not an absolute one (`T <= 0`, `T + DT <= 0`, non-finite). These
+  inputs used to run on: `T = -10` gave a finite but wrong heat (-1.745 against -1.910 on ELISO),
+  `T = 0` or `T + DT <= 0` a NaN heat next to a finite stress, and `c_p <= 0` a positive `drdT`
+  (a negative capacity in the heat equation). After the start call, a temperature that is not
+  admissible (`thermal_state_admissible`) is a trial state of the calling solver: the solver cuts
+  the increment and `sim.umat_T` raises `sim.StepCut` (ratio 0.5), where the laws returned NaN
+  (the unified SMA laws already asked for a step cut). Valid inputs are unchanged, bit for bit.
 - Documentation landing page on the microgen model (3MAH/microgen#154): cards
   linking the gallery sections, a first script, install tabs and the 3MAH
   ecosystem, with the shared `sphinx_rtd_theme` style (`docs/_static/custom.css`,

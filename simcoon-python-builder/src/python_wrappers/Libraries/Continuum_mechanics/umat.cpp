@@ -884,6 +884,10 @@ void require_writable_Detot(const py::array_t<double> &Detot_py, const simcoon::
 		if (list_etot.n_rows != 6 || list_Detot.n_rows != 6 || list_sigma.n_rows != 6 || list_Wm.n_rows != 4 || list_Wt.n_rows != 3) {
 			throw std::invalid_argument("umat_T: expected shapes (6,N) for etot/Detot/sigma, (4,N) for Wm and (3,N) for Wt");
 		}
+		if (start) {   // serial: rho, c_p and the absolute temperatures of every point
+			for (arma::uword pt = 0; pt < nb_points; pt++)
+				simcoon::check_thermal_start(umat_name_py, unique_props ? props : vec(list_props.col(pt)), vec_T(pt), vec_DT(pt));
+		}
 		vec list_r(nb_points, fill::zeros);
 		cube dSdE(ncomp, ncomp, nb_points);
 		mat dSdT(ncomp, nb_points);
@@ -978,6 +982,10 @@ void require_writable_Detot(const py::array_t<double> &Detot_py, const simcoon::
 			double T = vec_T(pt);
 			double DT = vec_DT(pt);
 			double tnew_dt_pt = 1.;
+			if (!simcoon::thermal_state_admissible(T, DT)) {   // a trial of the host solver: step cut
+				tnew_dt[pt] = 0.5;
+				return;
+			}
 
 			// slice aliases, as launch_umat
 			mat dSdE_s = simcoon::slice_view(dSdE, pt);

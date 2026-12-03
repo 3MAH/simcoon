@@ -23,6 +23,7 @@
 */
 
 #pragma once
+#include <cmath>
 #include <map>
 #include <string>
 #include <vector>
@@ -575,6 +576,28 @@ int kernel_tangent_mode(const int &integrator, const int &tangent_mode, const st
  * form until it is checked and added. Never throws.
  */
 bool total_formulation_serves_T(const std::string &umat_name);
+
+/**
+ * @brief Checks the thermal inputs of a start call of a thermomechanical law.
+ *
+ * Every thermomechanical law reads \f$ \rho \f$ and \f$ c_p \f$ (per mass, at constant stress) as its
+ * first two props (the unified SMA laws: \f$ \rho, c_p^A, c_p^M \f$) and works with the absolute
+ * temperature: its entropy holds \f$ \ln(\theta/\theta_0) \f$. A non-positive density, capacity or
+ * temperature gives a finite but wrong heat, or a silent NaN.
+ *
+ * @param umat_name the law, for the message
+ * @param props its thermomechanical props, \f$ [\rho, c_p, \ldots] \f$
+ * @param T temperature at the start of the increment (kelvin)
+ * @param DT temperature increment
+ * @throw std::invalid_argument naming the law, the quantity and its value
+ */
+void check_thermal_start(const std::string &umat_name, const arma::vec &props, const double &T, const double &DT);
+
+/**
+ * @brief Whether the temperatures of an increment are admissible: finite and strictly positive
+ *        at both ends. A trial state that is not asks for a step cut after the start call.
+ */
+inline bool thermal_state_admissible(const double &T, const double &DT) { return (T > 0.) && (T + DT > 0.) && std::isfinite(T + DT); }
 
 /**
  * @brief Kirchhoff stress at the exit of a kernel run under the total formulation.

@@ -53,17 +53,22 @@ def test_logarithmic_control_is_the_small_strain_one_in_ln_V():
     np.testing.assert_allclose(_tau(fin), _tau(small), rtol=1e-9, atol=1e-9 * np.abs(_tau(small)).max())
     np.testing.assert_allclose(np.asarray(fin["Temp"]), np.asarray(small["Temp"]), rtol=1e-12)
 
+def _log_mean(T):
+    """Logarithmic mean temperature of each increment, the one that multiplies the entropy increment."""
+    return np.diff(T) / np.log(T[1:] / T[:-1])
+
+
 
 @pytest.mark.parametrize("ct, eps, form", CASES)
 def test_adiabatic_plastic_heating_balances_the_dissipation(ct, eps, form):
-    """EPICP under Q = 0: T_{n+1} (eta_{n+1} - eta_n) = Delta Wm_d at every increment, and the
-    heat of every increment vanishes."""
+    """EPICP under Q = 0: T_lm (eta_{n+1} - eta_n) = Delta Wm_d at every increment (T_lm the
+    logarithmic mean temperature), and the heat of every increment vanishes."""
     res = _adiabatic("EPICP", EPICP, 8, ct, eps, form, ninc=40)
     T = np.asarray(res["Temp"]).ravel()
     eta = C0 * np.log(T / T0) + ALPHA * _tau(res)[:3].sum(axis=0)
     dWd = np.diff(np.asarray(res["Wm"])[3])
     assert T[-1] > T0 + 10.
-    np.testing.assert_allclose(T[1:] * np.diff(eta), dWd, rtol=0, atol=1e-6 * dWd.max())
+    np.testing.assert_allclose(_log_mean(T) * np.diff(eta), dWd, rtol=0, atol=1e-6 * dWd.max())
     np.testing.assert_allclose(np.asarray(res["r"]).ravel(), 0., atol=1e-6 * dWd.max())
 
 

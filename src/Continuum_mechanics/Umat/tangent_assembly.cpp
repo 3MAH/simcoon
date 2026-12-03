@@ -19,6 +19,7 @@
 ///@brief Generic tangent-modulus assembly for dissipative UMATs.
 ///@version 1.0
 
+#include <cmath>
 #include <armadillo>
 #include <vector>
 #include <cassert>
@@ -300,13 +301,28 @@ ContinuumTangent compute_tangent_operator(
                                     arma::vec{Ds}, L, dLambda_dsigma);
 }
 
+double log_mean_temperature(const double &T0, const double &T1, double *dT1)
+{
+    // u = ln(T1/T0); the series removes the 0/0 of an isothermal increment
+    const double u = std::log(T1/T0);
+    if (std::abs(u) < 1.e-4) {
+        if (dT1) *dT1 = 0.5 - u/6. + u*u/24.;
+        return T0*(1. + u/2. + u*u/6. + u*u*u/24.);
+    }
+    const double T_lm = (T1 - T0)/u;
+    if (dT1) *dT1 = (1. - T_lm/T1)/u;
+    return T_lm;
+}
+
 void heat_source_increment(const double &Dgamma, const arma::vec &dDgamma_dE, const double &dDgamma_dT,
                            const double &Deta, const arma::vec &deta_dE, const double &deta_dT,
-                           const double &T1, double &r, arma::vec &drdE, double &drdT)
+                           const double &T0, const double &T1, double &r, arma::vec &drdE, double &drdT)
 {
-    r = Dgamma - T1*Deta;
-    drdE = dDgamma_dE - T1*deta_dE;
-    drdT = dDgamma_dT - Deta - T1*deta_dT;
+    double dT_lm = 0.;
+    const double T_lm = log_mean_temperature(T0, T1, &dT_lm);
+    r = Dgamma - T_lm*Deta;
+    drdE = dDgamma_dE - T_lm*deta_dE;
+    drdT = dDgamma_dT - dT_lm*Deta - T_lm*deta_dT;
 }
 
 } // namespace simcoon
