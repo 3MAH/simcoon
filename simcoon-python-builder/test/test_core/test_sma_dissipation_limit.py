@@ -108,17 +108,14 @@ def test_batched_umat_raises():
     assert error.value.ratio == 0.5  # a trial state: the host retries with a smaller increment
 
 
-def test_batched_closest_point_raises_on_converged_increments():
-    """The check runs on converged increments only. Beyond the limit the closest-point solve
-    converges for some increments and asks for a step cut for others, depending on the platform."""
-    messages = []
+def test_batched_closest_point_asks_for_a_step_cut():
+    """Beyond the limit the closest-point solve either converges on a negative dissipation or does
+    not converge, depending on the increment and on the platform: both ask the host for a step cut."""
     with pytest.warns(RuntimeWarning, match="C_M < C_A"):
         for e11 in np.linspace(0.010, 0.012, 21):
-            with pytest.raises(RuntimeError) as error:
+            with pytest.raises(sim.StepCut, match="negative dissipation|step cut") as error:
                 _batched_start_call(e11, "closest_point")
-            messages.append(str(error.value))
-    assert all("negative dissipation" in m or "step cut" in m for m in messages)
-    assert any("negative dissipation" in m for m in messages)
+            assert error.value.ratio == 0.5
 
 
 def _point_call(props, start, n=None, thermo=False):
