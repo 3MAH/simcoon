@@ -12,6 +12,8 @@ the implementation does internally:
 * an unknown converter key must raise rather than silently apply a different one.
 """
 
+import warnings
+
 import numpy as np
 import pytest
 
@@ -46,13 +48,14 @@ SPATIAL_TO_SPATIAL = [       # cross maps between spatial rates
 ]
 ALL_KEYS = (BOX_TO_MATERIAL + MATERIAL_TO_SPATIAL + MATERIAL_TO_KIRCHHOFF
             + SPATIAL_TO_SPATIAL)
-# former names of the Kirchhoff keys, kept as deprecated aliases
-RENAMED_KEYS = {
+# Cauchy counterpart of each Kirchhoff key towards dS/dE
+CAUCHY_TO_MATERIAL = {
     "Dsigma_LieDD_2_DSDE": "Dtau_LieDD_2_DSDE",
     "DsigmaDe_2_DSDE": "DtauDe_2_DSDE",
     "DsigmaDe_JaumannDD_2_DSDE": "DtauDe_JaumannDD_2_DSDE",
     "DsigmaDe_GreenNaghdiDD_2_DSDE": "DtauDe_GreenNaghdiDD_2_DSDE",
 }
+ALL_KEYS = ALL_KEYS + list(CAUCHY_TO_MATERIAL)
 
 
 def _batch(n, seed=12345):
@@ -135,16 +138,35 @@ def test_cauchy_lie_tangent_is_the_kirchhoff_one_over_J():
     back = np.asarray(sim.Lt_convert(np.asfortranarray(cauchy), F, stress,
                                      "Dtau_LieDD_2_DSDE"))
     np.testing.assert_allclose(back, Lt / J, rtol=1e-9, atol=1e-9 * np.abs(Lt).max())
+    back = np.asarray(sim.Lt_convert(np.asfortranarray(cauchy), F, stress,
+                                     "Dsigma_LieDD_2_DSDE"))
+    np.testing.assert_allclose(back, Lt, rtol=1e-9, atol=1e-9 * np.abs(Lt).max())
 
 
-@pytest.mark.parametrize("former, current", RENAMED_KEYS.items())
-def test_former_key_names_warn_and_stay_kirchhoff(former, current):
-    """The `Dsigma*_2_DSDE` names never applied the Cauchy scaling: same result."""
+@pytest.mark.parametrize("forward, inverse", [
+    ("DSDE_2_Dsigma_LieDD", "Dsigma_LieDD_2_DSDE"),
+    ("DSDE_2_Dsigma_JaumannDD", "DsigmaDe_JaumannDD_2_DSDE"),
+    ("DSDE_2_Dsigma_GreenNaghdiDD", "DsigmaDe_GreenNaghdiDD_2_DSDE"),
+    ("DSDE_2_Dsigma_logarithmicDD", "DsigmaDe_2_DSDE"),
+])
+def test_cauchy_round_trip_is_exact(forward, inverse):
+    """A Cauchy key and its inverse of the same rate return the tangent itself."""
+    Lt, F, stress = _batch(16, seed=7)
+    there = np.asfortranarray(sim.Lt_convert(Lt, F, stress, forward))
+    back = np.asarray(sim.Lt_convert(there, F, stress, inverse))
+    np.testing.assert_allclose(back, Lt, rtol=1e-9, atol=1e-9 * np.abs(Lt).max())
+
+
+@pytest.mark.parametrize("cauchy, kirchhoff", CAUCHY_TO_MATERIAL.items())
+def test_cauchy_keys_apply_the_J_scaling(cauchy, kirchhoff):
+    """A `Dsigma*_2_DSDE` key is its `Dtau` counterpart on J Lt (before 2.7 it left J out)."""
     Lt, F, stress = _batch(8, seed=11)
-    expected = np.asarray(sim.Lt_convert(Lt, F, stress, current))
-    with pytest.warns(DeprecationWarning, match=current):
-        actual = np.asarray(sim.Lt_convert(Lt, F, stress, former))
-    np.testing.assert_array_equal(actual, expected)
+    J = np.linalg.det(F.transpose(2, 0, 1))
+    expected = np.asarray(sim.Lt_convert(np.asfortranarray(Lt * J), F, stress, kirchhoff))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        actual = np.asarray(sim.Lt_convert(Lt, F, stress, cauchy))
+    np.testing.assert_allclose(actual, expected, rtol=1e-12, atol=1e-12 * np.abs(expected).max())
 
 
 @pytest.mark.parametrize("key", ALL_KEYS)

@@ -214,6 +214,11 @@ converter_key : str
     ``DSDE_2_Dtau_LieDD``, ``DSDE_2_Dtau_JaumannDD``,
     ``DSDE_2_Dtau_GreenNaghdiDD``, ``DSDE_2_Dtau_logarithmicDD``.
 
+    Cauchy tangent to :math:`dS/dE`: ``Dsigma_LieDD_2_DSDE``,
+    ``DsigmaDe_2_DSDE``, ``DsigmaDe_JaumannDD_2_DSDE``,
+    ``DsigmaDe_GreenNaghdiDD_2_DSDE``. Each is its ``Dtau`` counterpart applied
+    to :math:`J\,L^t`.
+
     :math:`dS/dE` to a Cauchy spatial tangent: ``DSDE_2_Dsigma_LieDD``,
     ``DSDE_2_Dsigma_JaumannDD``, ``DSDE_2_Dsigma_GreenNaghdiDD``,
     ``DSDE_2_Dsigma_logarithmicDD``.
@@ -231,11 +236,19 @@ numpy.ndarray
 
 Notes
 -----
-``Dsigma_LieDD_2_DSDE``, ``DsigmaDe_2_DSDE``, ``DsigmaDe_JaumannDD_2_DSDE`` and
-``DsigmaDe_GreenNaghdiDD_2_DSDE`` are the former names of the four Kirchhoff
-keys. They are deprecated and still convert a Kirchhoff tangent: chaining
-``DSDE_2_Dsigma_LieDD`` and ``Dsigma_LieDD_2_DSDE`` returns ``Lt / J``, whereas
-``DSDE_2_Dtau_LieDD`` and ``Dtau_LieDD_2_DSDE`` return ``Lt``.
+The tangent ``umat`` and ``umat_T`` return is a Kirchhoff one (the box
+:math:`\partial\hat{\boldsymbol{\tau}}/\partial\mathbf{e}`): convert it with
+the ``Dtau`` keys.
+
+.. warning::
+
+   Before simcoon 2.7 the keys ``Dsigma_LieDD_2_DSDE``, ``DsigmaDe_2_DSDE``,
+   ``DsigmaDe_JaumannDD_2_DSDE`` and ``DsigmaDe_GreenNaghdiDD_2_DSDE`` applied
+   the Kirchhoff relations (no :math:`J` factor) under their Cauchy names.
+   Since 2.7 they convert a Cauchy tangent, and their result is :math:`J`
+   times the former one. A code that passed them the tangent of ``umat`` must
+   use ``Dtau_LieDD_2_DSDE``, ``DtauDe_2_DSDE``, ``DtauDe_JaumannDD_2_DSDE``
+   and ``DtauDe_GreenNaghdiDD_2_DSDE``, which return the former result.
 )pbdoc");
 
     // register the hyperelastic library

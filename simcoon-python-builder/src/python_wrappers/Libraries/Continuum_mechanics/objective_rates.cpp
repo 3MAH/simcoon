@@ -174,23 +174,12 @@ py::array_t<double> Lt_convert(const py::array_t<double> &Lt, const py::array_t<
         {"Dtau_LieDD_2_DSDE",0}, {"DtauDe_2_DSDE",1}, {"DtauDe_JaumannDD_2_DSDE",2}, {"DtauDe_GreenNaghdiDD_2_DSDE",6}, {"DTDH_2_DSDE",11},
         // dS/dE -> Kirchhoff spatial tangent: exact inverses of the keys above
         {"DSDE_2_Dtau_LieDD",12}, {"DSDE_2_Dtau_JaumannDD",13}, {"DSDE_2_Dtau_GreenNaghdiDD",14}, {"DSDE_2_Dtau_logarithmicDD",15},
+        // Cauchy tangent -> dS/dE
+        {"Dsigma_LieDD_2_DSDE",16}, {"DsigmaDe_2_DSDE",17}, {"DsigmaDe_JaumannDD_2_DSDE",18}, {"DsigmaDe_GreenNaghdiDD_2_DSDE",19},
         // dS/dE -> Cauchy spatial tangent, and changes of objective rate on the Cauchy measure
         {"DSDE_2_Dsigma_GreenNaghdiDD",7}, {"DSDE_2_Dsigma_JaumannDD",8}, {"DSDE_2_Dsigma_LieDD",9}, {"DSDE_2_Dsigma_logarithmicDD",10},
         {"Dsigma_LieDD_Dsigma_JaumannDD",3}, {"Dsigma_LieDD_Dsigma_GreenNaghdiDD",4}, {"Dsigma_LieDD_Dsigma_logarithmicDD",5}};
-    // former names of the Kirchhoff keys: they never applied the Cauchy (J) scaling
-    static const std::map<string, string> renamed_keys = {
-        {"Dsigma_LieDD_2_DSDE","Dtau_LieDD_2_DSDE"}, {"DsigmaDe_2_DSDE","DtauDe_2_DSDE"},
-        {"DsigmaDe_JaumannDD_2_DSDE","DtauDe_JaumannDD_2_DSDE"}, {"DsigmaDe_GreenNaghdiDD_2_DSDE","DtauDe_GreenNaghdiDD_2_DSDE"}};
-    std::string key = converter_key;
-    const auto it_renamed = renamed_keys.find(key);
-    if (it_renamed != renamed_keys.end()) {
-        const std::string message = "Lt_convert: the key '" + key + "' is renamed '" + it_renamed->second
-            + "': it converts a Kirchhoff tangent (no J factor). The former name is deprecated.";
-        if (PyErr_WarnEx(PyExc_DeprecationWarning, message.c_str(), 1) < 0) {
-            throw py::error_already_set();
-        }
-        key = it_renamed->second;
-    }
+    const std::string &key = converter_key;
     // guarded lookup: operator[] would default-insert 0, so a misspelled key silently
     // performed a DIFFERENT conversion and returned a plausible-looking wrong tangent.
     const auto it_convert = list_Lt_convert.find(key);
@@ -218,6 +207,11 @@ py::array_t<double> Lt_convert(const py::array_t<double> &Lt, const py::array_t<
             case 13: return simcoon::DSDE_2_Dtau_JaumannDD(Lt_pt, F_pt, tau);
             case 14: return simcoon::DSDE_2_Dtau_GreenNaghdiDD(Lt_pt, F_pt, tau);
             case 15: return simcoon::DSDE_2_Dtau_logarithmicDD(Lt_pt, F_pt, tau);
+            // Cauchy tangent -> material dS/dE
+            case 16: return simcoon::Dsigma_LieDD_2_DSDE(Lt_pt, F_pt);
+            case 17: return simcoon::DsigmaDe_2_DSDE(Lt_pt, F_pt, sig_pt);
+            case 18: return simcoon::DsigmaDe_JaumannDD_2_DSDE(Lt_pt, F_pt, sig_pt);
+            case 19: return simcoon::DsigmaDe_GreenNaghdiDD_2_DSDE(Lt_pt, F_pt, sig_pt);
             // Cauchy spatial tangent (dsigma/dD, 1/J)
             case 3:  return simcoon::Dsigma_LieDD_Dsigma_JaumannDD(Lt_pt, sig_pt);
             case 4:  return simcoon::Dsigma_LieDD_Dsigma_GreenNaghdiDD(Lt_pt, F_pt, sig_pt);
