@@ -37,6 +37,19 @@ Removals and renames scheduled for the next major version (breaking, kept in 2.x
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-03
+
+Corrections of the finite-strain tangent conversions and of the thermomechanical heat balance,
+ahead of fedoo 1.3. **Breaking:** the `Lt_convert` keys `Dsigma*_2_DSDE` now convert a Cauchy
+tangent (`J` times their former result); the Kirchhoff conversions have their own `Dtau*` keys,
+with the reverse direction (#176, #179). The heat of a thermomechanical increment is taken on
+the logarithmic mean temperature, and a start call refuses non-positive densities, heat
+capacities and absolute temperatures (#178). The unified SMA laws with `C_M < C_A` refuse a
+transformation under a negative dissipation and warn at the start with the admissible stress
+(#177). `sim.umat_sizes` gives the minimal number of props and state variables of a law, and a
+`props` vector too short for its law is refused before the first kernel call (#180). In C++,
+`heat_source_increment` takes both temperatures; the plugin interfaces are unchanged.
+
 ### Added
 
 - `sma_dissipation_limit` (C++ and `sim.sma_dissipation_limit(umat_name, props,
@@ -905,7 +918,8 @@ See the [release notes](https://github.com/3MAH/simcoon/releases/tag/2.0.1).
 
 See the [release notes](https://github.com/3MAH/simcoon/releases/tag/2.0.0).
 
-[Unreleased]: https://github.com/3MAH/simcoon/compare/2.6.0...HEAD
+[Unreleased]: https://github.com/3MAH/simcoon/compare/2.7.0...HEAD
+[2.7.0]: https://github.com/3MAH/simcoon/compare/2.6.0...2.7.0
 [2.6.0]: https://github.com/3MAH/simcoon/compare/2.5.1...2.6.0
 [2.5.1]: https://github.com/3MAH/simcoon/compare/2.5.0...2.5.1
 [2.5.0]: https://github.com/3MAH/simcoon/compare/2.4.0...2.5.0
