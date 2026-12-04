@@ -80,6 +80,26 @@ SMAHardening sma_hardening(const double &xi, const double &a1, const double &a2,
     return h;
 }
 
+SMAReoActivation sma_reo_activation(const double &xi, const double &xi_c) {
+    const double e = std::exp(-1.*std::max(xi, 0.)/xi_c);
+    SMAReoActivation a;
+    a.g = 1. - e;
+    a.dg = e/xi_c;   // right slope at xi <= 0: keeps the coupling of the onset
+    return a;
+}
+
+double sma_reo_activation_fraction(const arma::vec &props, const int &index, const std::string &where) {
+    if (index < 0 || static_cast<arma::uword>(index) >= props.n_elem) return sma_reo_activation_fraction_default;
+    const double xi_c = props(index);
+    if (!(xi_c > 0.)) {
+        std::ostringstream msg;
+        msg << where << ": the activation fraction of the reorientation (props[" << index
+            << "]) must be strictly positive, got " << xi_c;
+        throw std::invalid_argument(msg.str());
+    }
+    return xi_c;
+}
+
 namespace {
 
 double sma_Hcur(const double &sig_eq, const double &Hmin, const double &Hmax, const double &k1, const double &sigmacrit) {
