@@ -69,6 +69,13 @@ namespace simcoon {
  * is the saturation penalty on the intrinsic (per-unit-martensite) back-strain
  * \f$ \mathbf{v}^{re} \f$.
  *
+ * Reorientation acts on martensite only: the mechanism is inactive while the martensitic
+ * fraction at the start of the increment is \f$ \xi_n \le 10^{-3} \f$ (\f$ \Delta p^{TR} = 0 \f$,
+ * \f$ \mathbf{v}^{re} \f$ frozen). \f$ \Phi^{Reo} \f$ does not depend on \f$ \xi \f$: without this
+ * gate, \f$ \mathbf{v}^{re} \f$ would flow in pure austenite as soon as the effective stress
+ * exceeds \f$ Y^{Reo} \f$, producing no strain but reaching its saturation
+ * \f$ E_{T}^{Reo,max} \f$ before any transformation.
+ *
  * @note **Stress measure.** The stress returned by this model (the `stress` argument,
  * written \f$ \boldsymbol{\sigma} \f$ in the relations above) is the Cauchy stress under
  * infinitesimal strain; under finite strain the update runs in a corotational frame, so it
