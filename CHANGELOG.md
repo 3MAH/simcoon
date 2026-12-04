@@ -37,6 +37,14 @@ Removals and renames scheduled for the next major version (breaking, kept in 2.x
 
 ## [Unreleased]
 
+## [2.7.1] - 2026-12-04
+
+Fix of the SMA laws with reorientation (SMRDI, SMRDC, SMRAI, SMRAC): the reorientation acts on
+martensite only, through a smooth activation of its criterion with the martensitic fraction
+(#183). Their response changes from 2.7.0 wherever the stress exceeded `Y_Reo` in the
+austenite; the new optional prop `xi_c` (0.05 by default) sets how fast the reorientation
+activates. The other laws are unchanged.
+
 ### Fixed
 
 - SMA laws with reorientation (SMRDI, SMRDC, SMRAI, SMRAC, mechanical and
@@ -939,7 +947,8 @@ See the [release notes](https://github.com/3MAH/simcoon/releases/tag/2.0.1).
 
 See the [release notes](https://github.com/3MAH/simcoon/releases/tag/2.0.0).
 
-[Unreleased]: https://github.com/3MAH/simcoon/compare/2.7.0...HEAD
+[Unreleased]: https://github.com/3MAH/simcoon/compare/2.7.1...HEAD
+[2.7.1]: https://github.com/3MAH/simcoon/compare/2.7.0...2.7.1
 [2.7.0]: https://github.com/3MAH/simcoon/compare/2.6.0...2.7.0
 [2.6.0]: https://github.com/3MAH/simcoon/compare/2.5.1...2.6.0
 [2.5.1]: https://github.com/3MAH/simcoon/compare/2.5.0...2.5.1
