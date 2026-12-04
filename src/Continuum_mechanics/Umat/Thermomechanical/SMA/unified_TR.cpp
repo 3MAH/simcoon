@@ -236,6 +236,10 @@ void umat_sma_unified_TR_T(const string &umat_name, const vec &Etot, const vec &
     double xiF_start = xiF, xiR_start = xiR;
     // martensite available for reorientation, constant over the local loop: K(2,F) = K(2,R) = 0
     const double xi_start = xi;
+    // Reorientation acts on martensite only: inactive below sma_reo_xi_min (see the mechanical
+    // unified_TR.cpp, where the gate is explained; the two kernels keep the same rule).
+    constexpr double sma_reo_xi_min = 1.E-3;
+    const bool reo_active = xi_start > sma_reo_xi_min;
 
     // xi-floor for divisions
     auto xi_safe = [](double x) { return std::max(x, simcoon::limit); };
@@ -454,6 +458,7 @@ void umat_sma_unified_TR_T(const string &umat_name, const vec &Etot, const vec &
             return -1.*sum(sig%ETMean) + AxR + lambda0 - (Y0t + D*sum(sig%ETMean));
         };
         auto PhiReo_val = [&](const vec &) {
+            if (!reo_active) return -1.*YReo;   // no martensite to reorient
             const double Pse = drucker(sigma_eff, 0).f;
             return Pse - YReo;
         };
@@ -524,6 +529,14 @@ void umat_sma_unified_TR_T(const string &umat_name, const vec &Etot, const vec &
             K_cpp(2, 2) = sum(r%dseff_dre);
             c_F = -1.*Dl_cur(1)*dETM_dF;
             c_Reo = -1.*Dl_cur(1)*dETM_dre + (Dl_cur(2)*xi_start)*dr_dre;
+            if (!reo_active) {
+                // inactive reorientation: a zero row of B, dropped by the active set
+                dPhiReo_ds.zeros();
+                dLamReo_ds.zeros();
+                K_cpp.row(2).zeros();
+                K_cpp.col(2).zeros();
+                c_Reo.zeros();
+            }
         };
         std::vector<ReturnMechanism> mechs(3);
         mechs[0].Phi = PhiF_val;   mechs[1].Phi = PhiR_val;   mechs[2].Phi = PhiReo_val;
@@ -656,7 +669,7 @@ void umat_sma_unified_TR_T(const string &umat_name, const vec &Etot, const vec &
 
         // Reorientation criterion, per unit martensite (thesis eq. 664, Form B)
         double Prager_sigma_eff = drucker(sigma_eff, 0).f;
-        Phi(2) = Prager_sigma_eff - YReo;
+        Phi(2) = reo_active ? Prager_sigma_eff - YReo : -1.*YReo;   // no martensite to reorient
 
         // Hardening derivatives w.r.t. xi
         {
@@ -711,6 +724,11 @@ void umat_sma_unified_TR_T(const string &umat_name, const vec &Etot, const vec &
         dPhiReodareo = -(1. + lambda1Reo) * HReo * (etaReo % Ir05_v)
                        - eta_dot_X * dlambda1Reo_dareo;
         dPhiReodpTR = 0.;
+        if (!reo_active) {
+            // inactive reorientation: a zero row of B, dropped by the active set
+            dPhiReodsigma.zeros();
+            dPhiReodareo.zeros();
+        }
 
         // ---- K: state-coupling block, without the sigma-flow term ----
         K(0,0) = dPhiFdxiF;

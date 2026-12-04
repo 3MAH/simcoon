@@ -37,6 +37,20 @@ Removals and renames scheduled for the next major version (breaking, kept in 2.x
 
 ## [Unreleased]
 
+### Fixed
+
+- SMA laws with reorientation (SMRDI, SMRDC, SMRAI, SMRAC, mechanical and
+  thermomechanical): the reorientation mechanism is inactive while the martensitic
+  fraction at the start of the increment is below 1e-3, under both integrators. The
+  reorientation criterion does not depend on the martensitic fraction, so above Af a
+  stress over `Y_Reo` but under the transformation stress made the back strain
+  `v^re` flow in pure austenite: no strain, but `v^re` reached its saturation
+  `ETRmax` before any transformation and stayed there after the reverse
+  transformation. With a stiff saturation penalty (a small `n_lambdaReo`) the local
+  solve then failed at every step size. The gate does not remove that failure when
+  the martensite appears at a stress already well above `Y_Reo` (`v^re` saturates in
+  the first martensitic increment): keep `n_lambdaReo` of order 1.
+
 ## [2.7.0] - 2026-12-03
 
 Corrections of the finite-strain tangent conversions and of the thermomechanical heat balance,

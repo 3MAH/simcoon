@@ -120,3 +120,22 @@ def test_superelastic_unloading_with_low_reorientation_limit(name, extra, y_reo)
     assert res["Statev"][I_XI].max() > 0.5       # the transformation did take place
     assert res["Statev"][I_XI][-1] < 1e-3        # and reversed completely
     assert abs(res["Strain"][0][-1]) < 1e-4      # the loop closes
+
+
+@pytest.mark.parametrize("integrator", ["cutting_plane", "closest_point"])
+@pytest.mark.parametrize("name, extra", TR_VARIANTS)
+def test_no_reorientation_without_martensite(name, extra, integrator):
+    """Reorientation acts on martensite only. Above Af, a stress over Y_Reo but under the
+    transformation stress leaves the austenite untransformed: the back strain
+    v^re and the reorientation multiplier p^TR must stay at zero. Without the gate, v^re flowed
+    in the austenite (Phi^re does not depend on xi) and reached its saturation before any
+    transformation, where the stiff saturation penalty made the local solve fail."""
+    props = np.asarray(SMADI + extra + reo(30.0), dtype=float)
+    uni = ["strain"] + ["stress"] * 5
+    blocks = [Block(steps=[StepMeca(control=uni, value=[0.0025, 0, 0, 0, 0, 0], time=1.0, ninc=20)])]
+    res = sim.solver.solve(blocks, name, props, 30, T_init=T_START, corate=3, integrator=integrator)
+    assert res.status == 0
+    assert sim.Mises_stress(res["Stress"][:, -1]) > 100.0  # well above Y_Reo = 30 MPa
+    assert res["Statev"][I_XI].max() < 1e-3  # still austenite
+    np.testing.assert_allclose(res["Statev"][18:24], 0.0, atol=1e-12)  # v^re
+    assert res["Statev"][17].max() - res["Statev"][17, 0] < 1e-12  # p^TR
