@@ -144,6 +144,8 @@ void umat_sma_unified_TR_T(const string &umat_name, const vec &Etot, const vec &
     double p0_lambdaReo = props(aniso_offset + 4);
     double n_lambdaReo = props(aniso_offset + 5);
     double alpha_lambdaReo = props(aniso_offset + 6);
+    // optional: martensitic fraction of the smooth activation of the reorientation (default 0.05)
+    const double xi_c_Reo = sma_reo_activation_fraction(props, aniso_offset + 7, "umat_sma_unified_TR_T");
 
     ///@brief Statev unpack (mirror unified_T then append reorientation block)
     double T_init = statev(0);
@@ -234,12 +236,11 @@ void umat_sma_unified_TR_T(const string &umat_name, const vec &Etot, const vec &
     vec sigma_start = sigma;
     vec ET_start = ET;
     double xiF_start = xiF, xiR_start = xiR;
-    // martensite available for reorientation, constant over the local loop: K(2,F) = K(2,R) = 0
+    // martensite available for reorientation of the flow (lambdaReo = xi_start lambda_raw)
     const double xi_start = xi;
-    // Reorientation acts on martensite only: inactive below sma_reo_xi_min (see the mechanical
-    // unified_TR.cpp, where the gate is explained; the two kernels keep the same rule).
-    constexpr double sma_reo_xi_min = 1.E-3;
-    const bool reo_active = xi_start > sma_reo_xi_min;
+    // smooth activation of the reorientation at the current xi, as in the mechanical unified_TR.cpp:
+    // Phi^re = g(xi) Prager(sigma_eff) - YReo, K(2,F) = g' Prager, K(2,R) = -g' Prager
+    const auto reo_activation = [&](const double x) { return sma_reo_activation(x, xi_c_Reo); };
 
     // xi-floor for divisions
     auto xi_safe = [](double x) { return std::max(x, simcoon::limit); };
@@ -458,9 +459,8 @@ void umat_sma_unified_TR_T(const string &umat_name, const vec &Etot, const vec &
             return -1.*sum(sig%ETMean) + AxR + lambda0 - (Y0t + D*sum(sig%ETMean));
         };
         auto PhiReo_val = [&](const vec &) {
-            if (!reo_active) return -1.*YReo;   // no martensite to reorient
             const double Pse = drucker(sigma_eff, 0).f;
-            return Pse - YReo;
+            return reo_activation(xi).g*Pse - YReo;
         };
         auto LamF_val   = [&](const vec &sig) { return vec(lambdaTF + DM*sig + Dalpha*thp); };
         auto LamR_val   = [&](const vec &sig) { return vec(-1.*ETMean - DM*sig - Dalpha*thp); };
@@ -516,7 +516,9 @@ void umat_sma_unified_TR_T(const string &umat_name, const vec &Etot, const vec &
             const vec DMsig = DM*sig;
             dPhiF_ds = Dr*dHcur + Hcur*g + DMsig + Dalpha*thp - D*(sig_eq*dHcur + Hcur*eta);
             dPhiR_ds = -1.*(1. + D)*(ETMean + dETM_ds.t()*sig) - DMsig - Dalpha*thp;
-            dPhiReo_ds = dseff_ds.t()*r;
+            const SMAReoActivation act = reo_activation(xi);
+            const double Pse = drucker(sigma_eff, 0).f;
+            dPhiReo_ds = act.g*(dseff_ds.t()*r);
             dLamF_ds = dlTF_ds + DM;
             dLamR_ds = -1.*dETM_ds - DM;
             dLamReo_ds = xi_start*dr_ds;
@@ -526,17 +528,11 @@ void umat_sma_unified_TR_T(const string &umat_name, const vec &Etot, const vec &
             K_cpp(1, 0) = -1.*(1. + D)*sum(sig%dETM_dF) + dHfR_dxi + dl0_dxi;
             K_cpp(1, 1) = -1.*(dHfR_dxi + dl0_dxi);
             K_cpp(1, 2) = -1.*(1. + D)*sum(sig%dETM_dre);
-            K_cpp(2, 2) = sum(r%dseff_dre);
+            K_cpp(2, 0) = act.dg*Pse;    // xi = xi_n + Dl_F - Dl_R in the activation
+            K_cpp(2, 1) = -1.*act.dg*Pse;
+            K_cpp(2, 2) = act.g*sum(r%dseff_dre);
             c_F = -1.*Dl_cur(1)*dETM_dF;
             c_Reo = -1.*Dl_cur(1)*dETM_dre + (Dl_cur(2)*xi_start)*dr_dre;
-            if (!reo_active) {
-                // inactive reorientation: a zero row of B, dropped by the active set
-                dPhiReo_ds.zeros();
-                dLamReo_ds.zeros();
-                K_cpp.row(2).zeros();
-                K_cpp.col(2).zeros();
-                c_Reo.zeros();
-            }
         };
         std::vector<ReturnMechanism> mechs(3);
         mechs[0].Phi = PhiF_val;   mechs[1].Phi = PhiR_val;   mechs[2].Phi = PhiReo_val;
@@ -669,7 +665,8 @@ void umat_sma_unified_TR_T(const string &umat_name, const vec &Etot, const vec &
 
         // Reorientation criterion, per unit martensite (thesis eq. 664, Form B)
         double Prager_sigma_eff = drucker(sigma_eff, 0).f;
-        Phi(2) = reo_active ? Prager_sigma_eff - YReo : -1.*YReo;   // no martensite to reorient
+        const SMAReoActivation reo_act = reo_activation(xi);
+        Phi(2) = reo_act.g*Prager_sigma_eff - YReo;
 
         // Hardening derivatives w.r.t. xi
         {
@@ -720,15 +717,10 @@ void umat_sma_unified_TR_T(const string &umat_name, const vec &Etot, const vec &
 
         const vec dlambda1Reo_dareo = dlambda1Reo_arg * (1./ETRmax) * eta_strain_areo;
 
-        dPhiReodsigma = etaReo;
-        dPhiReodareo = -(1. + lambda1Reo) * HReo * (etaReo % Ir05_v)
-                       - eta_dot_X * dlambda1Reo_dareo;
+        dPhiReodsigma = reo_act.g*etaReo;
+        dPhiReodareo = reo_act.g*(-(1. + lambda1Reo) * HReo * (etaReo % Ir05_v)
+                                  - eta_dot_X * dlambda1Reo_dareo);
         dPhiReodpTR = 0.;
-        if (!reo_active) {
-            // inactive reorientation: a zero row of B, dropped by the active set
-            dPhiReodsigma.zeros();
-            dPhiReodareo.zeros();
-        }
 
         // ---- K: state-coupling block, without the sigma-flow term ----
         K(0,0) = dPhiFdxiF;
@@ -746,9 +738,9 @@ void umat_sma_unified_TR_T(const string &umat_name, const vec &Etot, const vec &
         K(1,1) = dPhiRdxi_finite_R + sum(dPhiRdETMean % Lambda_ETMean_R);
         K(1,2) = dPhiRdpTR        + sum(dPhiRdETMean % Lambda_ETMean_re);
 
-        // Phi^re depends on the state only through areo: K(2,F) = K(2,R) = 0
-        K(2,0) = 0.;
-        K(2,1) = 0.;
+        // Phi^re depends on xi through the activation g(xi): xi = xi_n + Delta xi_F - Delta xi_R
+        K(2,0) = reo_act.dg*Prager_sigma_eff;
+        K(2,1) = -1.*reo_act.dg*Prager_sigma_eff;
         K(2,2) = dPhiReodpTR + sum(dPhiReodareo % lambda_areo);
 
         // ---- Build B = -\partial \Phi :\kappa + K  (Bhat in the helper convention is +\partial \Phi :\kappa - K) ----

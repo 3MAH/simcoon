@@ -127,9 +127,10 @@ def test_superelastic_unloading_with_low_reorientation_limit(name, extra, y_reo)
 def test_no_reorientation_without_martensite(name, extra, integrator):
     """Reorientation acts on martensite only. Above Af, a stress over Y_Reo but under the
     transformation stress leaves the austenite untransformed: the back strain
-    v^re and the reorientation multiplier p^TR must stay at zero. Without the gate, v^re flowed
-    in the austenite (Phi^re does not depend on xi) and reached its saturation before any
-    transformation, where the stiff saturation penalty made the local solve fail."""
+    v^re and the reorientation multiplier p^TR must stay at zero. Without the activation
+    g(xi) = 1 - exp(-xi/xi_c) of the criterion, v^re flowed in the austenite and reached its
+    saturation before any transformation, where the stiff saturation penalty made the local
+    solve fail."""
     props = np.asarray(SMADI + extra + reo(30.0), dtype=float)
     uni = ["strain"] + ["stress"] * 5
     blocks = [Block(steps=[StepMeca(control=uni, value=[0.0025, 0, 0, 0, 0, 0], time=1.0, ninc=20)])]
@@ -139,3 +140,66 @@ def test_no_reorientation_without_martensite(name, extra, integrator):
     assert res["Statev"][I_XI].max() < 1e-3  # still austenite
     np.testing.assert_allclose(res["Statev"][18:24], 0.0, atol=1e-12)  # v^re
     assert res["Statev"][17].max() - res["Statev"][17, 0] < 1e-12  # p^TR
+
+
+# superelastic loading through the onset of the transformation, reorientation active (Y_Reo = 30 MPa)
+SMRDI_SUPER = SMADI + reo(30.0)
+
+
+def _umat_smrdi(props, integrator, e, de, s, sv, start=False):
+    E3 = np.zeros((3, 3, 0))
+    s1, sv1, _, Lt = sim.umat("SMRDI", e.reshape(6, 1), de.reshape(6, 1), E3, E3, s.reshape(6, 1),
+                              np.eye(3).reshape(3, 3, 1), np.asarray(props, dtype=float),
+                              sv.reshape(-1, 1), 0.0, 0.05, np.zeros((4, 1)), temp=np.array([T_START]),
+                              n_threads=1, tangent_mode=2, start=start, integrator=integrator)
+    return s1[:, 0].copy(), sv1[:, 0].copy(), np.asarray(Lt)[..., 0].copy()
+
+
+def test_reorientation_activation_tangent_is_consistent():
+    """The activation g(xi) is implicit in xi: the algorithmic tangent carries its coupling
+    K(2,F) = g' Prager, K(2,R) = -g' Prager. Checked against central differences on increments
+    that cross the onset of the martensite, where g' = 1/xi_c is largest. Closest point only: the
+    cutting-plane tangent of the transformation is approximate (about 2 %, reorientation or not)."""
+    integrator = "closest_point"
+    e, s, sv = np.zeros(6), np.zeros(6), np.zeros(30)
+    s, sv, _ = _umat_smrdi(SMRDI_SUPER, integrator, e, np.zeros(6), s, sv, start=True)
+    direction = np.array([1.0, -0.4, -0.4, 0.3, 0.0, 0.0])
+    worst, xi_seen = 0.0, []
+    for _ in range(40):
+        de = 2.5e-4*direction
+        s1, sv1, Lt = _umat_smrdi(SMRDI_SUPER, integrator, e, de, s, sv)
+        if 0.0 < sv1[I_XI] < 0.2:
+            h = 1e-8
+            Lfd = np.zeros((6, 6))
+            for j in range(6):
+                dp, dm = de.copy(), de.copy()
+                dp[j] += h
+                dm[j] -= h
+                Lfd[:, j] = (_umat_smrdi(SMRDI_SUPER, integrator, e, dp, s, sv)[0]
+                             - _umat_smrdi(SMRDI_SUPER, integrator, e, dm, s, sv)[0])/(2*h)
+            worst = max(worst, np.linalg.norm(Lt - Lfd)/np.linalg.norm(Lfd))
+            xi_seen.append(sv1[I_XI])
+        e, s, sv = e + de, s1, sv1
+    assert xi_seen, "the path must cross the onset of the transformation"
+    assert np.abs(sv[18:24]).max() > 0.0  # the reorientation is active on the path
+    assert worst < 1e-5
+
+
+@pytest.mark.parametrize("integrator", ["cutting_plane", "closest_point"])
+def test_reorientation_activation_fraction_is_an_optional_prop(integrator):
+    """xi_c is read after the reorientation props, 0.05 when absent; it must be positive."""
+    uni = ["strain"] + ["stress"]*5
+    blocks = [Block(steps=[StepMeca(control=uni, value=[0.02, 0, 0, 0, 0, 0], time=1.0, ninc=100)])]
+
+    def run(props):
+        return sim.solver.solve(blocks, "SMRDI", np.asarray(props, dtype=float), 30, T_init=T_START,
+                                corate=3, integrator=integrator)
+
+    default, explicit, slow = run(SMRDI_SUPER), run(SMRDI_SUPER + [0.05]), run(SMRDI_SUPER + [0.2])
+    assert default.status == explicit.status == slow.status == 0
+    np.testing.assert_allclose(explicit["Stress"], default["Stress"], rtol=0, atol=1e-10)
+    np.testing.assert_allclose(explicit["Statev"], default["Statev"], rtol=0, atol=1e-12)
+    # a larger xi_c delays the reorientation: less back strain at the same loading
+    assert np.linalg.norm(slow["Statev"][18:24, -1]) < np.linalg.norm(default["Statev"][18:24, -1])
+    with pytest.raises(Exception, match="activation fraction"):
+        run(SMRDI_SUPER + [0.0])

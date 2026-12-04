@@ -62,19 +62,21 @@ namespace simcoon {
  * \mathbf{X} = H^{Reo} \, (\mathbf{v}^{re} \odot \mathbf{I}_{r05})
  * \f]
  * \f[
- * \Phi^{Reo} = \mathrm{Prager}\!\bigl( \boldsymbol{\sigma} - (1+\lambda_{1}^{Reo}) \, \mathbf{X} \bigr) - Y^{Reo}
+ * \Phi^{Reo} = g(\xi)\,\mathrm{Prager}\!\bigl( \boldsymbol{\sigma} - (1+\lambda_{1}^{Reo}) \, \mathbf{X} \bigr) - Y^{Reo},
+ * \qquad g(\xi) = 1 - \exp(-\xi/\xi_c^{Reo})
  * \f]
  *
  * where \f$ \lambda_{1}^{Reo} = \mathrm{lagrange}_{\mathrm{pow}_1}(\|\mathbf{v}^{re}\|/E_{T}^{Reo,max}, \ldots) \f$
  * is the saturation penalty on the intrinsic (per-unit-martensite) back-strain
  * \f$ \mathbf{v}^{re} \f$.
  *
- * Reorientation acts on martensite only: the mechanism is inactive while the martensitic
- * fraction at the start of the increment is \f$ \xi_n \le 10^{-3} \f$ (\f$ \Delta p^{TR} = 0 \f$,
- * \f$ \mathbf{v}^{re} \f$ frozen). \f$ \Phi^{Reo} \f$ does not depend on \f$ \xi \f$: without this
- * gate, \f$ \mathbf{v}^{re} \f$ would flow in pure austenite as soon as the effective stress
- * exceeds \f$ Y^{Reo} \f$, producing no strain but reaching its saturation
- * \f$ E_{T}^{Reo,max} \f$ before any transformation.
+ * Reorientation acts on martensite: the smooth activation \f$ g(\xi) \f$ (sma_reo_activation()),
+ * evaluated at the current \f$ \xi \f$, raises the activation stress to \f$ Y^{Reo}/g(\xi) \f$, infinite
+ * in pure austenite and close to \f$ Y^{Reo} \f$ after a few \f$ \xi_c^{Reo} \f$. Without it
+ * \f$ \mathbf{v}^{re} \f$ would flow in pure austenite as soon as the effective stress exceeds
+ * \f$ Y^{Reo} \f$, producing no strain but reaching its saturation \f$ E_{T}^{Reo,max} \f$ before any
+ * transformation. The criterion couples to \f$ \xi \f$ through \f$ g'(\xi) \f$ in the local Jacobian
+ * of both integrators: the response does not depend on the step size, the tangent stays consistent.
  *
  * @note **Stress measure.** The stress returned by this model (the `stress` argument,
  * written \f$ \boldsymbol{\sigma} \f$ in the relations above) is the Cauchy stress under
@@ -129,6 +131,7 @@ namespace simcoon {
  * | 32 | \f$ p_{0\lambda Reo} \f$ | Reorientation penalty limit value | - |
  * | 33 | \f$ n_{\lambda Reo} \f$ | Reorientation penalty power exponent | - |
  * | 34 | \f$ \alpha_{\lambda Reo} \f$ | Reorientation penalty power parameter | - |
+ * | 35 | \f$ \xi_c^{Reo} \f$ | Optional: martensitic fraction of the activation of the reorientation (default 0.05, > 0) | - |
  *
  * **SMRDC (Cubic elasticity, Drucker criteria) — 37 props:**
  *
@@ -143,6 +146,7 @@ namespace simcoon {
  * | 6 | \f$ G_M \f$ | Shear modulus of Martensite | MPa |
  * | 7–29 | | Same as SMRDI props[5–27] (common SMA parameters) | |
  * | 30–36 | | Same as SMRDI props[28–34] (reorientation parameters) | |
+ * | 37 | \f$ \xi_c^{Reo} \f$ | Optional, as SMRDI props[35] | - |
  *
  * **SMRAI (Isotropic elasticity, anisotropic Drucker criteria) — 42 props:**
  *
@@ -157,6 +161,7 @@ namespace simcoon {
  * | 33 | \f$ N_{dfa} \f$ | N parameter of DFA criteria | - |
  * | 34 | \f$ K_{dfa} \f$ | K parameter of DFA criteria | - |
  * | 35–41 | | Same as SMRDI props[28–34] (reorientation parameters) | |
+ * | 42 | \f$ \xi_c^{Reo} \f$ | Optional, as SMRDI props[35] | - |
  *
  * **SMRAC (Cubic elasticity, anisotropic Drucker criteria) — 44 props:**
  *
@@ -165,6 +170,7 @@ namespace simcoon {
  * | 0–29 | | Same as SMRDC props[0–29] | |
  * | 30–36 | | DFA parameters \f$ F, G, H, L, M, N, K \f$ (as SMRAI props[28–34]) | - |
  * | 37–43 | | Same as SMRDI props[28–34] (reorientation parameters) | |
+ * | 44 | \f$ \xi_c^{Reo} \f$ | Optional, as SMRDI props[35] | - |
  *
  * **State variables (statev) — 30 entries:**
  *

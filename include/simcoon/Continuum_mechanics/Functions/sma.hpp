@@ -84,6 +84,37 @@ struct SMAHardening {
 SMAHardening sma_hardening(const double &xi, const double &a1, const double &a2, const double &a3,
                            const double &n1, const double &n2, const double &n3, const double &n4);
 
+/// Smooth activation of the martensite reorientation and its slope (sma_reo_activation()).
+struct SMAReoActivation {
+    double g = 0.;    ///< \f$ g(\xi) \f$
+    double dg = 0.;   ///< \f$ \mathrm{d}g/\mathrm{d}\xi \f$
+};
+
+/**
+ * @brief Smooth activation of the reorientation with the martensitic fraction,
+ *        \f$ g(\xi) = 1 - \exp(-\bar\xi/\xi_c) \f$ with \f$ \bar\xi = \max(\xi, 0) \f$.
+ *
+ * The reorientation criterion of the laws with reorientation is
+ * \f$ \Phi^{Reo} = g(\xi)\,\mathrm{Prager}(\boldsymbol{\sigma}_{eff}) - Y^{Reo} \f$: the activation stress
+ * \f$ Y^{Reo}/g(\xi) \f$ is infinite in pure austenite and tends to \f$ Y^{Reo} \f$ within a few
+ * \f$ \xi_c \f$, as the smooth exponential functions of the transformation (\f$ H_{cur} \f$). Written as a
+ * factor of the criterion rather than of the threshold, \f$ \Phi^{Reo} \f$ and its slopes stay bounded
+ * as \f$ \xi \to 0 \f$ (\f$ \Phi^{Reo} = -Y^{Reo} \f$, \f$ g' = 1/\xi_c \f$).
+ * @param xi martensitic fraction
+ * @param xi_c activation fraction \f$ \xi_c > 0 \f$
+ */
+SMAReoActivation sma_reo_activation(const double &xi, const double &xi_c);
+
+/// Default activation fraction \f$ \xi_c \f$ of the reorientation, when the props do not give it.
+constexpr double sma_reo_activation_fraction_default = 0.05;
+
+/**
+ * @brief The activation fraction \f$ \xi_c \f$ of the reorientation: the optional prop at @p index,
+ *        sma_reo_activation_fraction_default when the props stop before it.
+ * @throw std::invalid_argument when the prop is given and not strictly positive
+ */
+double sma_reo_activation_fraction(const arma::vec &props, const int &index, const std::string &where);
+
 /// Transformation threshold of a unified SMA law read from its props (sma_dissipation_limit()).
 struct SMADissipationLimit {
     double D = 0.;             ///< stress sensitivity \f$ D \f$ of the threshold, negative when \f$ C_M < C_A \f$

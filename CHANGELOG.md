@@ -40,16 +40,23 @@ Removals and renames scheduled for the next major version (breaking, kept in 2.x
 ### Fixed
 
 - SMA laws with reorientation (SMRDI, SMRDC, SMRAI, SMRAC, mechanical and
-  thermomechanical): the reorientation mechanism is inactive while the martensitic
-  fraction at the start of the increment is below 1e-3, under both integrators. The
-  reorientation criterion does not depend on the martensitic fraction, so above Af a
+  thermomechanical): the reorientation acts on martensite only, through a smooth
+  activation of its criterion, `Phi_Reo = g(xi) Prager(sigma_eff) - Y_Reo` with
+  `g(xi) = 1 - exp(-xi/xi_c)` at the current martensitic fraction, under both
+  integrators. The criterion did not depend on the martensitic fraction, so above Af a
   stress over `Y_Reo` but under the transformation stress made the back strain
   `v^re` flow in pure austenite: no strain, but `v^re` reached its saturation
   `ETRmax` before any transformation and stayed there after the reverse
   transformation. With a stiff saturation penalty (a small `n_lambdaReo`) the local
-  solve then failed at every step size. The gate does not remove that failure when
-  the martensite appears at a stress already well above `Y_Reo` (`v^re` saturates in
-  the first martensitic increment): keep `n_lambdaReo` of order 1.
+  solve then failed at every step size. The activation is implicit in `xi` (its slope
+  enters the local Jacobian and the algorithmic tangent): the response does not depend
+  on the step size, unlike the 1e-3 gate on the start-of-increment fraction it replaces
+  (fa33b526). `xi_c` is an optional prop after the reorientation props (SMRDI
+  `props[35]`, SMRDC 37, SMRAI 42, SMRAC 44), 0.05 by default (`g = 0.95` at
+  `xi = 0.15`): a smaller value activates the reorientation faster, and when the
+  martensite appears at a stress well above `Y_Reo` the back strain then saturates in
+  a few increments, where the local solve asks for step cuts. A stiff saturation
+  penalty still fails in that case: keep `n_lambdaReo` of order 1.
 
 ## [2.7.0] - 2026-12-03
 
