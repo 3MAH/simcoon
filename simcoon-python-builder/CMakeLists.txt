@@ -145,6 +145,23 @@ if(CONDA_BUILD)
           DESTINATION ${PYTHON_SITE_PACKAGES}/simcoon
           FILES_MATCHING PATTERN "*.py")
 
+  # Register the package with Python's packaging metadata. cmake --install writes no
+  # .dist-info, so pip and uv cannot see the conda-installed simcoon: installing a
+  # package that depends on it (pip install fedoo) then pulls the PyPI wheel on top of
+  # the conda build. INSTALLER=conda and no RECORD: pip and uv leave the files to conda.
+  set(SIMCOON_DIST_INFO "${CMAKE_CURRENT_BINARY_DIR}/simcoon-${SIMCOON_VERSION}.dist-info")
+  file(WRITE "${SIMCOON_DIST_INFO}/METADATA"
+"Metadata-Version: 2.1
+Name: simcoon
+Version: ${SIMCOON_VERSION}
+Requires-Python: >=3.10
+Requires-Dist: numpy>=2.0
+Requires-Dist: scipy>=1.10
+")
+  file(WRITE "${SIMCOON_DIST_INFO}/INSTALLER" "conda\n")
+  install(DIRECTORY "${SIMCOON_DIST_INFO}"
+          DESTINATION ${PYTHON_SITE_PACKAGES})
+
   # Note: libsimcoon is already installed to $PREFIX/lib by parent CMakeLists.txt
 
 else()
