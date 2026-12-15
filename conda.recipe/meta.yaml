@@ -60,3 +60,6 @@ test:
     - simcoon
     - simcoon._core
     - simcoon.modular
+  commands:
+    # pip and uv must see the conda package, or they install the PyPI wheel over it
+    - python -c "from importlib.metadata import version; assert version('simcoon') == '{{ version }}', version('simcoon')"

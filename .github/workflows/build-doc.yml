@@ -44,9 +44,11 @@ jobs:
       - name: Prepare conda environment
         shell: bash -l {0}
         run: |
+          # --add prepends: conda-forge added last ends first. set3mah first under strict
+          # priority hides conda-forge's armadillo behind set3mah's older one.
+          conda config --env --add channels set3mah
           conda config --env --add channels conda-forge
-          conda config --env --add channels set3mah          
-          conda config --env --set channel_priority strict    
+          conda config --env --set channel_priority strict
 
       - name: Update environment
         run: |
