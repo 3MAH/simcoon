@@ -127,9 +127,9 @@ jobs:
           publish_dir: ./docs/_build/html
           force_orphan: true
 
-      # Deploy to simcoon-docs/PRXX for each pull request
+      # Deploy to simcoon-docs/PRXX for same-repository PRs. Forks keep the artifact above.
       - name: Deploy HTML documentation (pull request)
-        if: ${{ github.event_name == 'pull_request' }}
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
         uses: peaceiris/actions-gh-pages@v4
         with:
           personal_token: ${{ secrets.SIMCOON_DOC_TOKEN }}
