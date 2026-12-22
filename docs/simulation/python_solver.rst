@@ -41,6 +41,45 @@ whatever the rate), ``GreenLagrange``, ``F``, ``R``,
 for thermomechanical runs, ``Q``, ``r``, ``Wt`` and the coupled tangents
 ``dSdE``, ``dSdT``, ``drdE``, ``drdT``.
 
+External solvers
+----------------
+
+Pass a callable as ``backend`` to run a complete loading path in one call.
+Simcoon normalizes the inputs, constructs the usual
+:class:`~simcoon.solver.SolverResults` and applies ``raise_on_abort``.
+For example, a wrapper can inspect a path before running the native solver.
+
+.. code-block:: python
+
+    import simcoon as sim
+
+    def trace(**problem):
+        print(problem["umat_name"], len(problem["blocks"]))
+        return sim._core.solver_run(**problem)
+
+    res = solver.solve(step, "ELISO", [70000., 0.3, 1.E-5], 1, backend=trace)
+
+An installed package can register the same callable under a lowercase name.
+With the following entry point, pass ``backend="example"`` instead of importing it.
+
+.. code-block:: toml
+
+    [project.entry-points."simcoon.solver_backends"]
+    example = "example_package:run"
+
+The keyword arguments match ``simcoon._core.solver_run``:
+``blocks`` (the list of ``Block.to_dict`` results), ``T_init``, ``umat_name``,
+``props``, ``nstatev``, ``orientation``, ``solver_type``, ``corate_type``,
+``params``, ``record_tangent`` and ``phases``. The backend owns the increment
+loop. It should reject unsupported inputs. Exceptions propagate to the caller.
+
+Return the native history dictionary with ``status`` (0 on success, 1 on
+early abort) and one row per recorded increment. A mechanical history has
+scalar columns ``time, T, block, cycle, step, inc``, six-component fields
+``sigma, tau, PKII, etot, Etot``, ``statev``, four work components ``Wm``
+and row-major matrices ``F1, R, DR`` and optionally ``Lt``. Use zero-based
+indices. The thermomechanical layout follows the same native contract.
+
 Loading control
 ---------------
 
