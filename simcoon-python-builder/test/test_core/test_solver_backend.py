@@ -37,6 +37,21 @@ def test_callable_receives_whole_path_once(monkeypatch):
     np.testing.assert_array_equal(result["Time"], reference["Time"])
 
 
+def test_repeated_paths_reuse_only_the_named_provider(monkeypatch):
+    lookups = []
+
+    def discover(*, group, name):
+        lookups.append((group, name))
+        return [metadata.EntryPoint(name, "simcoon._core:solver_run", group)]
+
+    monkeypatch.setattr(metadata, "entry_points", discover)
+    first = run(backend="Repeated", record_tangent=False)
+    second = run(backend="repeated", record_tangent=True)
+    assert lookups == [("simcoon.solver_backends", "repeated")]
+    assert "TangentMatrix" not in first.field_data
+    assert "TangentMatrix" in second.field_data
+
+
 def test_named_solver_and_abort_policy(monkeypatch):
     def discover(*, group, name):
         assert (group, name) == ("simcoon.solver_backends", "example")

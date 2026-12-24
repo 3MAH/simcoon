@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import warnings
+from functools import lru_cache
 from typing import Any, Callable, Optional, Sequence, Union
 
 import numpy as np
@@ -26,20 +27,29 @@ def _warn_at_start(umat_name, props, blocks):
         warnings.warn(message, RuntimeWarning, stacklevel=3)
 
 
+@lru_cache(maxsize=32)
+def _named_backend(name):
+    """Resolve each installed solver once, without caching a result or a path."""
+    from importlib.metadata import entry_points
+
+    matches = entry_points(group="simcoon.solver_backends", name=name)
+    if not matches:
+        raise NameError(f"No solver backend named {name!r}. Is its plugin installed?")
+    if len(matches) > 1:
+        providers = ", ".join(sorted(ep.value for ep in matches))
+        raise ValueError(f"Multiple providers for solver backend {name!r}: {providers}")
+    (entry,) = matches
+    provider = entry.load()
+    if not callable(provider):
+        raise TypeError("solver backend must be callable")
+    return provider
+
+
 def _resolve_backend(backend):
     if backend is None:
         return _core.solver_run
     if isinstance(backend, str):
-        from importlib.metadata import entry_points
-
-        matches = entry_points(group="simcoon.solver_backends", name=backend.lower())
-        if not matches:
-            raise NameError(f"No solver backend named {backend!r}. Is its plugin installed?")
-        if len(matches) > 1:
-            providers = ", ".join(sorted(ep.value for ep in matches))
-            raise ValueError(f"Multiple providers for solver backend {backend!r}: {providers}")
-        (entry,) = matches
-        backend = entry.load()
+        return _named_backend(backend.lower())
     if not callable(backend):
         raise TypeError("solver backend must be callable")
     return backend
@@ -162,6 +172,8 @@ def solve(
         Evaluate the whole path with a callable or a named entry point in
         ``simcoon.solver_backends``. The callable takes the keyword arguments
         of ``simcoon._core.solver_run`` and returns the same history dict.
+        Named providers are cached across calls. Restart the interpreter
+        after changing installed plugins.
         The default uses the C++ solver without scanning installed packages.
     **params
         Numeric solver controls forwarded to the C++ loop: div_tnew_dt,
