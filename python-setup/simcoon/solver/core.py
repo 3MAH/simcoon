@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import warnings
+from functools import lru_cache
 from typing import Any, Callable, Optional, Sequence, Union
 
 import numpy as np
@@ -26,6 +27,34 @@ def _warn_at_start(umat_name, props, blocks):
         warnings.warn(message, RuntimeWarning, stacklevel=3)
 
 
+@lru_cache(maxsize=32)
+def _named_backend(name):
+    """Resolve each installed solver once, without caching a result or a path."""
+    from importlib.metadata import entry_points
+
+    matches = entry_points(group="simcoon.solver_backends", name=name)
+    if not matches:
+        raise NameError(f"No solver backend named {name!r}. Is its plugin installed?")
+    if len(matches) > 1:
+        providers = ", ".join(sorted(ep.value for ep in matches))
+        raise ValueError(f"Multiple providers for solver backend {name!r}: {providers}")
+    (entry,) = matches
+    provider = entry.load()
+    if not callable(provider):
+        raise TypeError("solver backend must be callable")
+    return provider
+
+
+def _resolve_backend(backend):
+    if backend is None:
+        return _core.solver_run
+    if isinstance(backend, str):
+        return _named_backend(backend.lower())
+    if not callable(backend):
+        raise TypeError("solver backend must be callable")
+    return backend
+
+
 def solve(
     blocks: Union[Block, StepMeca, Sequence[Union[Block, StepMeca]]],
     umat_name: Union[str, Any, Callable],
@@ -42,9 +71,11 @@ def solve(
     kinematic_form: Union[str, int, None] = None,
     ncp: str = "fischer_burmeister",
     integrator: str = "default",
+    *,
+    backend: str | Callable | None = None,
     **params,
 ) -> SolverResults:
-    """Solve a homogeneous loading path with the C++ simcoon solver, in memory.
+    """Solve a homogeneous loading path in memory.
 
     Parameters
     ----------
@@ -137,6 +168,13 @@ def solve(
         dedicated EPICP_closed, EPCHA_closed, EPKCP_closed, EPJCK and the SMA
         kernels: any other law raises ValueError. Inside MODUL, a Tresca or
         Drucker row keeps the cutting plane.
+    backend : callable or str, optional
+        Evaluate the whole path with a callable or a named entry point in
+        ``simcoon.solver_backends``. The callable takes the keyword arguments
+        of ``simcoon._core.solver_run`` and returns the same history dict.
+        Named providers are cached across calls. Restart the interpreter
+        after changing installed plugins.
+        The default uses the C++ solver without scanning installed packages.
     **params
         Numeric solver controls forwarded to the C++ loop: div_tnew_dt,
         mul_tnew_dt, miniter, maxiter, inforce, precision, precision_rel,
@@ -209,20 +247,23 @@ def solve(
     # as readily as the dicts the binding reads.
     phases_py = None if phases is None else to_phase_dicts(phases)
 
+    run = _resolve_backend(backend)
     with law_ctx:
-        raw = _core.solver_run(
-            blocks_py,
-            float(T_init),
-            umat_name,
-            np.asarray(props, dtype=float).ravel(),
-            int(nstatev),
-            euler_angles(orientation),
-            int(solver_type),
-            corate_type,
-            run_params,
-            bool(record_tangent),
-            phases_py,
+        raw = run(
+            blocks=blocks_py,
+            T_init=float(T_init),
+            umat_name=umat_name,
+            props=np.asarray(props, dtype=float).ravel(),
+            nstatev=int(nstatev),
+            orientation=euler_angles(orientation),
+            solver_type=int(solver_type),
+            corate_type=corate_type,
+            params=run_params,
+            record_tangent=bool(record_tangent),
+            phases=phases_py,
         )
+    if backend is not None and (not isinstance(raw, dict) or "status" not in raw):
+        raise TypeError("solver backend must return a history dict with a status")
     res = SolverResults(raw, [bd["control_type"] > 1 for bd in blocks_py], corate_type)
     if raise_on_abort and res.status != 0:
         raise RuntimeError(
