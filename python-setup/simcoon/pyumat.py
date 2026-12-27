@@ -215,7 +215,34 @@ def registered(umat):
             register(previous)
 
 
+def get_umat(name: str = "umat") -> Callable:
+    """Return a batch evaluator to reuse across increments.
+
+    The default is the native :func:`simcoon.umat`. Other names select a
+    callable from the ``simcoon.umat_backends`` entry point group. The
+    material name remains the first argument of the returned callable.
+    Lookup leaves the active ``PYEXT`` point law unchanged.
+    """
+    name = name.lower()
+    if name == "umat":
+        return _core.umat
+
+    from importlib.metadata import entry_points
+
+    matches = entry_points(group="simcoon.umat_backends", name=name)
+    if not matches:
+        raise NameError(f"No UMAT backend named {name!r}. Is its plugin installed?")
+    if len(matches) > 1:
+        providers = ", ".join(sorted(ep.value for ep in matches))
+        raise ValueError(f"Multiple providers for UMAT backend {name!r}: {providers}")
+    (entry,) = matches
+    backend = entry.load()
+    if not callable(backend):
+        raise TypeError(f"UMAT backend {entry.value!r} must be callable")
+    return backend
+
+
 __all__ = [
     "UMAT_NAME", "PythonUMAT", "StepCut", "registered", "register", "unregister",
-    "current",
+    "current", "get_umat",
 ]

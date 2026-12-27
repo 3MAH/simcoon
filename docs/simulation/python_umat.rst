@@ -209,6 +209,32 @@ millisecond. For finite-element scale, batch the evaluation on the Python side
 (a batched step of its own) rather than calling ``sim.umat``
 point by point.
 
+Batch providers
+===============
+
+Use :func:`simcoon.get_umat` to select an installed evaluator for a whole
+batch. Resolve it once before the load loop. The provider chooses how to
+evaluate the points, and the first argument still selects the material.
+
+.. code-block:: python
+
+   import simcoon as sim
+
+   umat = sim.get_umat("example")  # requires a provider named "example"
+   stress, state, work, tangent = umat("EPICP", *inputs, start=True)
+
+The default ``sim.get_umat()`` returns ``sim.umat``. Selecting a provider
+leaves the C++ solver and the registered ``PYEXT`` law unchanged.
+
+A provider package declares a lowercase entry point in its project metadata.
+Its callable accepts the batch inputs for the models it supports and returns
+stress, state, work and tangent in Simcoon order.
+
+.. code-block:: toml
+
+   [project.entry-points."simcoon.umat_backends"]
+   example = "example_package:umat"
+
 Examples
 ========
 
@@ -224,6 +250,8 @@ API reference
 .. autoclass:: simcoon.StepCut
 
 .. autofunction:: simcoon.registered
+
+.. autofunction:: simcoon.get_umat
 
 .. autofunction:: simcoon.pyumat.register
 
